@@ -46,9 +46,11 @@ Start and end of the ON phase, minimum, maximum and cycle mean of the
 periodic steady state of the ODEs \code{pwmode_k}, \code{pwmode_dr},
 \code{pwmode_k_dr} and \code{pwmode_k_dr_k0}, with dilution \code{mu}
 acting in both phases. Within each phase \code{R} relaxes monotonically
-(towards \code{k/mu} in the ON phase, towards \code{k0/gamma} in the OFF
-phase), so the extremes lie at the phase boundaries, \code{R0} and
-\code{R1}. For the models with phase-switched degradation, \code{R} rises
+(in the ON phase towards \code{k/mu}, or \code{k/gamma} for model
+\code{"k"}; in the OFF phase towards \code{k0/gamma}, with \code{k0 = k}
+for \code{"dr"} and \code{k0 = 0} for \code{"k"} and \code{"k_dr"}), so
+the extremes lie at the phase boundaries, \code{R0} and \code{R1}.
+For the models with phase-switched degradation, \code{R} rises
 during the ON phase if \code{k/mu > k0/gamma} (the normal regime) and falls
 otherwise (the reversed regime, only possible for \code{"k_dr_k0"} with a
 high basal rate); \code{R0} is then the maximum.

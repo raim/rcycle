@@ -1,6 +1,7 @@
 ## get_pmean against numerical integration of the protein ODE
 ## dP/dt = rho*l*kappa_P*R - (mu + dp)*P, driven by the PWM transcript
-## model pwmode_k_dr_k0 (rcycle_math vignette, Eq. 14).
+## model pwmode_k_dr_k0 (rcycle_math vignette, Eq. 14). p.model = "on"
+## (translation in the transcription ON phase) added 2026-11-15.
 
 library(testthat)
 library(rcycle)
@@ -69,4 +70,27 @@ test_that("get_pmean with translation in a phase is exact for constant R", {
                      dr = P$dr, tau = P$tau, r.model = "k_dr_k0",
                      p.model = "phi")
     expect_lt(ana, num[["P"]])
+})
+
+test_that("get_pmean with translation in the ON phase equals the ODE", {
+    skip_if_not_installed("deSolve")
+    num <- prot_ode(P, "on")
+    for ( m in c("k_dr_k0", "k_dr", "dr", "k") ) {
+        ana <- get_pmean(rho = P$rho, l = P$l, dp = P$dp, mu = P$mu,
+                         phi = P$phi, k = P$k, k0 = P$k0, dr = P$dr,
+                         tau = P$tau, r.model = m, p.model = "on")
+        if ( m == "k_dr_k0" )
+            expect_equal(ana, num[["P"]], tolerance = 1e-4)
+        ## <kappa*R> is at most the whole mean
+        expect_lt(ana, get_pmean(rho = P$rho, l = P$l, dp = P$dp,
+                                 mu = P$mu, phi = P$phi, k = P$k,
+                                 k0 = P$k0, dr = P$dr, tau = P$tau,
+                                 r.model = m))
+    }
+    ## no loss in the ON phase (mu = 0): the small-loss branch
+    a <- get_pmean(rho = 1, l = 1, dp = .1, mu = 0, phi = .3, k = 2,
+                   dr = 1, tau = 2, r.model = "k_dr", p.model = "on")
+    b <- get_pmean(rho = 1, l = 1, dp = .1, mu = 1e-7, phi = .3, k = 2,
+                   dr = 1 - 1e-7, tau = 2, r.model = "k_dr", p.model = "on")
+    expect_equal(a, b, tolerance = 1e-5)
 })

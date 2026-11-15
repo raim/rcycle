@@ -13,14 +13,14 @@ get_pmean(
   phip,
   phi,
   r.model = c("k", "dr", "k_dr", "k_dr_k0"),
-  p.model = c("const", "phi"),
+  p.model = c("const", "phi", "on"),
   ...
 )
 }
 \arguments{
 \item{R}{mean transcript abundance; if missing, from
 \code{\link{get_rmean}} with \code{mu}, \code{phi}, \code{r.model} and
-\code{...}.}
+\code{...}. Not used for \code{p.model = "on"}.}
 
 \item{rho}{translating ribosomes per transcript.}
 
@@ -32,23 +32,32 @@ get_pmean(
 
 \item{phip}{duty cycle of translation (\code{p.model = "phi"}).}
 
-\item{phi}{duty cycle of transcription, passed to \code{\link{get_rmean}}.}
+\item{phi}{duty cycle of transcription, passed to \code{\link{get_rmean}}
+or \code{\link{get_rcycle}}.}
 
-\item{r.model}{transcript model, passed to \code{\link{get_rmean}} as
-\code{model}.}
+\item{r.model}{transcript model, passed to \code{\link{get_rmean}} or
+\code{\link{get_rcycle}} as \code{model}.}
 
-\item{p.model}{\code{"const"}: constant translation; \code{"phi"}:
-translation in the ON phase only, \code{P} multiplied by \code{phip},
-which assumes that translation phase and \code{R} are uncorrelated.}
+\item{p.model}{\code{"const"}: constant translation, exact.
+\code{"phi"}: translation for a share \code{phip} of the time, in a phase
+uncorrelated with \code{R}: \code{<kappaP*R> = phip*R}, exact for
+constant \code{R} and an approximation otherwise. \code{"on"}:
+translation in the ON phase of transcription, exact: \code{<kappaP*R>} is
+the integral of the periodic orbit (\code{\link{get_rcycle}}) over the ON
+phase, divided by the period; requires the rates in \code{...}. Where
+\code{R} rises in the ON phase, \code{"phi"} with \code{phip = phi} is
+below it.}
 
-\item{...}{further arguments to \code{\link{get_rmean}}: \code{k},
-\code{dr} or \code{gamma}, \code{tau}, \code{k0}.}
+\item{...}{further arguments to \code{\link{get_rmean}} or
+\code{\link{get_rcycle}}: \code{k}, \code{dr} or \code{gamma},
+\code{tau}, \code{k0}.}
 }
 \value{
 numeric vector of mean protein abundances.
 }
 \description{
-Steady-state protein abundance \code{P = R*rho*l/(mu + dp)}, from the mean
-transcript abundance \code{R}, which is calculated with
-\code{\link{get_rmean}} if missing.
+Periodic steady-state mean of \code{dP/dt = rho*l*kappaP*R - (mu+dp)*P},
+with \code{kappaP} the translation state: \code{P = <kappaP*R>*rho*l/(mu
++ dp)}, exact since the loss rate is constant. \code{R} is the mean
+transcript abundance, calculated with \code{\link{get_rmean}} if missing.
 }

@@ -515,10 +515,12 @@ $\bar P=\rho l\bar R/(\mu+\delta_P)$, exact, with $\bar R$ from
 share $\varphi_P$, `phip`), it returns $\varphi_P\,\rho l\bar R/(\mu+\delta_P)$,
 which replaces $\langle\kappa_PR\rangle$ by $\varphi_P\bar R$. That is
 exact if the translation phase and $R$ are uncorrelated (e.g. $R$
-constant), and an approximation otherwise: if translation runs in the ON
-phase of transcription, $R$ is higher then and the exact mean is higher:
-by 14% in the example below, where Eq. 14 is evaluated with the ON
-integral of Eq. 3 (it matches the ODE in `test-pmean-ode.R`'s setting).
+constant), and an approximation otherwise. With `p.model="on"`
+(translation in the ON phase of transcription, $\kappa_P=\kappa$), the
+mean is exact: $\langle\kappa R\rangle$ is the ON integral of Eq. 3,
+$(R_0\,i_A + k\,(t_\mathrm{on}-i_A)/\ell_\mathrm{on})/\tau$, from the
+rates. $R$ is higher in the ON phase, so `"phi"` with $\varphi_P=\varphi$
+is below it, by 12% in the example below.
 
 ```{r pmean}
 ## translation in the transcription ON phase: <kappa R> from the ON
@@ -529,15 +531,17 @@ lon <- p$mu; ton <- p$phi*p$tau
 iA <- (1 - exp(-lon*ton))/lon
 onR <- (cy$R0*iA + p$k*(ton - iA)/lon)/p$tau     # <kappa R>
 exact <- 5*.2*onR/(p$mu + .05)
-approx <- do.call(get_pmean, c(list(rho = 5, l = .2, dp = .05, phip = p$phi,
-                                    r.model = "k_dr_k0", p.model = "phi"),
-                               p))
-c(exact = exact, get_pmean = approx, ratio = approx/exact)
+pm <- function(model) do.call(get_pmean,
+    c(list(rho = 5, l = .2, dp = .05, phip = p$phi, r.model = "k_dr_k0",
+           p.model = model), p))
+ok(rdiff(pm("on"), exact))
+c(exact = exact, on = pm("on"), phi = pm("phi"), ratio = pm("phi")/exact)
 ```
 
 *Tests* (`test-pmean-ode.R`): "get_pmean equals the protein ODE for
 constant translation"; "get_pmean with translation in a phase is exact
-for constant R". (`test-get-fixes.R`): "get_pmean with R missing uses
+for constant R"; "get_pmean with translation in the ON phase equals the
+ODE". (`test-get-fixes.R`): "get_pmean with R missing uses
 the rates passed, not the environment".
 
 # Phases from single-cell snapshots
@@ -686,19 +690,23 @@ ok(c(M12.4 = rdiff(cy$Rmin/cy$Rmax,
      M5.1 = rdiff(cy$mean, (ph + (1 - ph)*q)/g)))
 ```
 
-# Code and formula: what does not match
+# Code and formula: what did not match
 
-Checked on 2026-11-15; reported, not changed.
+Found while writing this document and fixed on 2026-11-15 (NEWS 0.1.0);
+no script of the tempalloc manuscript or the pwm analyses called the
+changed code.
 
-* `pwm_k` (the Fourier-series solution of model `k`, not covered here)
-  takes a `k0` that is added in **both** phases, $dR/dt=\kappa k+k_0-\gamma
-  R$, mean $(\varphi k+k_0)/\gamma$; in `pwmode_k_dr_k0` and
-  `get_rcycle`, $k_0$ is the rate in the OFF phase only.
+* `pwm_k` (the Fourier-series solution of model `k`) added its `k0` in
+  **both** phases, mean $(\varphi k+k_0)/\gamma$. It is now the OFF-phase
+  rate, as in `pwmode_k_dr_k0` and `get_rcycle`: $dR/dt=\kappa k+(1-\kappa)
+  k_0-\gamma R$, mean $(\varphi k+(1-\varphi)k_0)/\gamma$ (Appendix M5.1).
+  Unchanged for $k_0=0$. *Test* (`test-pwm-k.R`): "pwm_k with k0 follows
+  the ODE with k0 in the OFF phase".
 * `get_pmean(p.model="phi")` is the approximation
-  $\langle\kappa_PR\rangle\approx\varphi_P\bar R$ (documented in the
-  function); with translation in the transcription ON phase it is below
-  the exact Eq. 14 (example above).
-* The `get_rcycle` help says $R$ relaxes "towards k/mu in the ON phase";
-  for model `k` the ON target is $k/\gamma$.
+  $\langle\kappa_PR\rangle\approx\varphi_P\bar R$; `p.model="on"`
+  (exact, translation in the transcription ON phase) was added; `"const"`
+  and `"phi"` are unchanged.
+* The `get_rcycle` help said $R$ relaxes "towards k/mu in the ON phase";
+  for model `k` the ON target is $k/\gamma$. Corrected.
 
 # References

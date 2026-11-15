@@ -20,6 +20,18 @@ rcycle can cite a fixed version.
   `test-pseudophase.R` (`get_pseudophase` on cosine cohort profiles);
   `test-rates.R` now checks that `get_rates` and `get_times` recover
   each other's inputs (it was a placeholder that always failed).
+* Fixes found while writing the vignette (no tempalloc or pwm script
+  called the changed code):
+  - `pwm_k()`: `k0` is now the basal rate in the OFF phase, as in
+    `pwmode_k_dr_k0()` and `get_rcycle()` (mean
+    `(phi*k + (1-phi)*k0)/gamma`); it was added in both phases. Results
+    with `k0 = 0` are unchanged. Test: `test-pwm-k.R`.
+  - `get_pmean()`: new `p.model = "on"`, translation in the ON phase of
+    transcription, exact from the orbit; `"phi"` is documented as the
+    approximation it is (`phip*R`, translation uncorrelated with R).
+  - `get_rcycle()` help: in the ON phase R relaxes towards `k/gamma` for
+    model `"k"`, not `k/mu`.
+* License: MIT.
 * `get_rvar()`: exact variance (or CV^2) of the periodic orbit over a
   random phase (2026-11-15).
 * Division-cycle phase in time: `division_phase()`, `cohort_states()`,

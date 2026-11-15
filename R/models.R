@@ -251,9 +251,11 @@ get_rmean_nogrowth <- function(k, gamma, k0, dr, mu, phi, tau,
 #' periodic steady state of the ODEs \code{pwmode_k}, \code{pwmode_dr},
 #' \code{pwmode_k_dr} and \code{pwmode_k_dr_k0}, with dilution \code{mu}
 #' acting in both phases. Within each phase \code{R} relaxes monotonically
-#' (towards \code{k/mu} in the ON phase, towards \code{k0/gamma} in the OFF
-#' phase), so the extremes lie at the phase boundaries, \code{R0} and
-#' \code{R1}. For the models with phase-switched degradation, \code{R} rises
+#' (in the ON phase towards \code{k/mu}, or \code{k/gamma} for model
+#' \code{"k"}; in the OFF phase towards \code{k0/gamma}, with \code{k0 = k}
+#' for \code{"dr"} and \code{k0 = 0} for \code{"k"} and \code{"k_dr"}), so
+#' the extremes lie at the phase boundaries, \code{R0} and \code{R1}.
+#' For the models with phase-switched degradation, \code{R} rises
 #' during the ON phase if \code{k/mu > k0/gamma} (the normal regime) and falls
 #' otherwise (the reversed regime, only possible for \code{"k_dr_k0"} with a
 #' high basal rate); \code{R0} is then the maximum.
@@ -719,49 +721,82 @@ get_rna <- function() {
 
 #' Mean protein abundance.
 #'
-#' Steady-state protein abundance \code{P = R*rho*l/(mu + dp)}, from the mean
-#' transcript abundance \code{R}, which is calculated with
-#' \code{\link{get_rmean}} if missing.
+#' Periodic steady-state mean of \code{dP/dt = rho*l*kappaP*R - (mu+dp)*P},
+#' with \code{kappaP} the translation state: \code{P = <kappaP*R>*rho*l/(mu
+#' + dp)}, exact since the loss rate is constant. \code{R} is the mean
+#' transcript abundance, calculated with \code{\link{get_rmean}} if missing.
 #' @param R mean transcript abundance; if missing, from
 #' \code{\link{get_rmean}} with \code{mu}, \code{phi}, \code{r.model} and
-#' \code{...}.
+#' \code{...}. Not used for \code{p.model = "on"}.
 #' @param rho translating ribosomes per transcript.
 #' @param l translation elongation rate (per ribosome, protein per time).
 #' @param dp protein degradation rate.
 #' @param mu growth rate.
 #' @param phip duty cycle of translation (\code{p.model = "phi"}).
-#' @param phi duty cycle of transcription, passed to \code{\link{get_rmean}}.
-#' @param r.model transcript model, passed to \code{\link{get_rmean}} as
-#' \code{model}.
-#' @param p.model \code{"const"}: constant translation; \code{"phi"}:
-#' translation in the ON phase only, \code{P} multiplied by \code{phip},
-#' which assumes that translation phase and \code{R} are uncorrelated.
-#' @param ... further arguments to \code{\link{get_rmean}}: \code{k},
-#' \code{dr} or \code{gamma}, \code{tau}, \code{k0}.
+#' @param phi duty cycle of transcription, passed to \code{\link{get_rmean}}
+#' or \code{\link{get_rcycle}}.
+#' @param r.model transcript model, passed to \code{\link{get_rmean}} or
+#' \code{\link{get_rcycle}} as \code{model}.
+#' @param p.model \code{"const"}: constant translation, exact.
+#' \code{"phi"}: translation for a share \code{phip} of the time, in a phase
+#' uncorrelated with \code{R}: \code{<kappaP*R> = phip*R}, exact for
+#' constant \code{R} and an approximation otherwise. \code{"on"}:
+#' translation in the ON phase of transcription, exact: \code{<kappaP*R>} is
+#' the integral of the periodic orbit (\code{\link{get_rcycle}}) over the ON
+#' phase, divided by the period; requires the rates in \code{...}. Where
+#' \code{R} rises in the ON phase, \code{"phi"} with \code{phip = phi} is
+#' below it.
+#' @param ... further arguments to \code{\link{get_rmean}} or
+#' \code{\link{get_rcycle}}: \code{k}, \code{dr} or \code{gamma},
+#' \code{tau}, \code{k0}.
 #' @return numeric vector of mean protein abundances.
 #' @export
 get_pmean <- function(R, rho, l, dp, mu, phip, phi,
                       r.model = c('k', 'dr', 'k_dr', 'k_dr_k0'),
-                      p.model = c('const', 'phi'), ...)  { # P(mu)
+                      p.model = c('const', 'phi', 'on'), ...)  { # P(mu)
 
     if ( length(r.model)>1 ) r.model <- r.model[1]
-    if ( length(p.model)>1 ) p.model <- p.model[1]
+    p.model <- match.arg(p.model)
 
     ## NOTE: the RNA duty cycle phi and the rates (k, dr or gamma, tau, k0)
     ## are passed on to get_rmean; they used to be referenced as free
     ## variables here, which silently took them from the calling environment.
     ## phi is a formal argument, since phi= in ... would partially match phip
-    if ( missing(R) )
+    if ( p.model == 'on' ) {
+        ## <kappa*R>: the ON-phase integral of the orbit over the period
+        if ( !missing(R) )
+            warning("p.model = 'on' computes <kappa*R> from the rates; ",
+                    "R is not used")
+        R <- .pwm_on_mean(mu = mu, phi = phi, model = r.model, ...)
+    } else if ( missing(R) )
         R <- get_rmean(mu = mu, phi = phi, model = r.model, ...)
     p <- R*rho*l/(mu+dp)
     
-    ## NOTE: translation in HOC only; multiplying by phip assumes that the
-    ## translation phase and R are uncorrelated, an approximation when R
-    ## oscillates with the same phases
-    if ( p.model %in% c('phi') ) # translation in HOC only
+    ## NOTE: translation for a share phip of the time, uncorrelated with R
+    if ( p.model == 'phi' )
         p <- p*phip
 
     unname(p)
+}
+
+## internal: <kappa*R>, the integral of the periodic orbit over the ON phase
+## divided by the period (Eq. 3 of the rcycle_math vignette), for get_pmean
+.pwm_on_mean <- function(k, gamma, k0 = 0, dr, mu, phi, tau,
+                         model = c('k', 'dr', 'k_dr', 'k_dr_k0')) {
+    model <- match.arg(model)
+    if ( missing(mu) ) mu <- 0
+    mu[is.na(mu)] <- 0
+    if ( missing(gamma) ) gamma <- dr + mu
+    cy <- get_rcycle(k = k, gamma = gamma, k0 = k0, mu = mu, phi = phi,
+                     tau = tau, model = model)
+    lon <- if ( model == 'k' ) gamma else mu   # loss rate in the ON phase
+    a <- phi*tau
+    x <- lon*a
+    small <- abs(x) < 1e-8
+    lon1 <- ifelse(small, 1, lon)
+    iA <- ifelse(small, a - lon*a^2/2, -expm1(-x)/lon1)
+    jA <- ifelse(small, a^2/2 - lon*a^3/6, (a - iA)/lon1)
+    unname((cy$R0*iA + k*jA)/tau)
 }
 
 #' Exact duty cycle and period of the pulse width-modulated ODE models.
@@ -1436,7 +1471,10 @@ root_k_dr_k0_coth <- function(x, a, phi, R, Rmin) {
 #' @param mu Growth/dilution rate, required if gamma is missing.
 #' @param phi Duty cycle (fraction of period ON, between 0 and 1).
 #' @param tau Oscillation period.
-#' @param k0 Basal transcription rate (default 0).
+#' @param k0 basal transcription rate in the OFF phase (default 0), as in
+#' \code{\link{pwmode_k_dr_k0}}: \code{dR/dt = kappa*k + (1-kappa)*k0 -
+#' gamma*R}, mean \code{(phi*k + (1-phi)*k0)/gamma}. Until 2026-11-15
+#' \code{k0} was added in both phases (ON rate \code{k + k0}).
 #' @param alpha Fourier damping factor (default 0).
 #' @param theta Phase shift in radians (default 0).
 #' @param N Number of Fourier terms to use (default 500).
@@ -1481,8 +1519,10 @@ pwm_k <- function(t, R0, k, gamma, dr,  mu, k0=0,
     ## contribution from initial concentration
     r0 <- EGT*R0
 
-    ## contribution from constant term
-    rc <- (k*phi + k0)/gamma * (1-EGT)
+    ## contribution from constant term; k0 is the OFF-phase rate,
+    ## kappa*k + (1-kappa)*k0 = k0 + kappa*(k-k0), so the pulse has the
+    ## height k-k0 (until 2026-11-15, k0 was added in both phases)
+    rc <- (k*phi + k0*(1-phi))/gamma * (1-EGT)
 
     ## contribution from periodic term
 
@@ -1512,7 +1552,7 @@ pwm_k <- function(t, R0, k, gamma, dr,  mu, k0=0,
             
             sm <- sm + ra
         }
-    rp <- 2*k/pi *sm
+    rp <- 2*(k-k0)/pi *sm
         
     rt <- data.frame(time=otime, R=r0+rc+rp)
 

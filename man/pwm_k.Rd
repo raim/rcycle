@@ -37,7 +37,10 @@ pwm_k(
 
 \item{mu}{Growth/dilution rate, required if gamma is missing.}
 
-\item{k0}{Basal transcription rate (default 0).}
+\item{k0}{basal transcription rate in the OFF phase (default 0), as in
+\code{\link{pwmode_k_dr_k0}}: \code{dR/dt = kappa*k + (1-kappa)*k0 -
+gamma*R}, mean \code{(phi*k + (1-phi)*k0)/gamma}. Until 2026-11-15
+\code{k0} was added in both phases (ON rate \code{k + k0}).}
 
 \item{phi}{Duty cycle (fraction of period ON, between 0 and 1).}
 
