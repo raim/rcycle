@@ -10,7 +10,7 @@ output:
         fig_caption: true
 bibliography: /home/raim/ref/tata.bib
 vignette: >
-  %\VignetteIndexEntry{Piecewise Linear Segmentation by Dynamic Programming}
+  %\VignetteIndexEntry{rcycle: PCA of Transcriptome Time Series}
   %\VignetteEngine{knitr::rmarkdown}
   \usepackage[utf8]{inputenc}
 ---

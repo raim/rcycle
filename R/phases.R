@@ -295,6 +295,18 @@ add_colors <- function(phases, col, type='x', ID, colid='col', warn=TRUE) {
 ### Network Analysis).
 
 #' get the pseudophase from a cohort state matrix
+#'
+#' The cohort states are row-centered and passed to
+#' \code{\link[stats]{prcomp}} with the cohorts as observations and the
+#' cells as variables; a cell's phase angle \code{theta} is the angle of
+#' its loadings in the plane of PC1 and PC2, \code{atan2(PC2, PC1)} (Alter
+#' et al. 2000, PNAS 97:10101). For cosine-shaped cohort profiles with
+#' evenly spaced peaks, \code{theta} is the cell's position in the cycle,
+#' up to a constant shift and the direction, only if the cells are spread
+#' evenly over the cycle; otherwise the loadings lie on an ellipse, and
+#' \code{theta} keeps the cells' circular order but not their spacing. The
+#' rank phase \code{phi}, and the ERA age (\link{phase_time}), use only the
+#' order. Derivation: \code{vignette("rcycle_math", package="rcycle")}.
 #' @param states a cohort expression state table, with cohort mean
 #'     counts as rows and cells as columns, as provided by
 #'     \link{get_states}.

@@ -26,6 +26,7 @@ Imports:
 Suggests:
     bookdown,
     deSolve,
+    devtools,
     dpseg,
     knitr,
     Matrix,
