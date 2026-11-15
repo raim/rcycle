@@ -5,12 +5,10 @@ accounts, and a pushed tag is public, so none of them is done by an
 agent. Prepared 2026-11-15 for version 0.1.0 (DESCRIPTION, NEWS.md,
 CITATION.cff are bumped already).
 
-1. **Pick a license** (DESCRIPTION still has the usethis placeholder,
-   and `R CMD check` warns about it). In R, from the package directory:
-   `usethis::use_mit_license()` or `usethis::use_gpl3_license()` (or
-   another). Then add the matching SPDX id to `CITATION.cff`, e.g.
-   `license: MIT` or `license: GPL-3.0-or-later`. Zenodo shows the
-   license; without one, the code is "all rights reserved".
+1. **License**: MIT, set 2026-11-15 (`usethis::use_mit_license()`:
+   `LICENSE`, `LICENSE.md`, DESCRIPTION, `license: MIT` in
+   CITATION.cff). The copyright holder in `LICENSE` is the usethis
+   default, "rcycle authors"; change it to a name if preferred.
 2. **Check the author name.** DESCRIPTION and CITATION.cff spell it
    `Machne`; the vignettes write `Machn&eacute;`. Change CITATION.cff
    (`family-names: Machné`) if the accent is wanted in the citation.

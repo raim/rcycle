@@ -4,9 +4,9 @@
 \name{rcycle-package}
 \alias{rcycle}
 \alias{rcycle-package}
-\title{rcycle: What the Package Does (One Line, Title Case)}
+\title{rcycle: Pulse Width-Modulated Transcription Models and Cell-Cycle Pseudophases}
 \description{
-What the package does (one paragraph).
+Exact periodic solutions of pulse width-modulated transcription models (transcription switched ON for a share of each period, with phase-switched degradation, basal transcription and dilution by growth), their inversion from mean, amplitude and trough to rates, duty cycle and period, and the variance of the periodic orbit over a random phase. Pseudophases of cyclic transcription from single-cell snapshot data, by the angle in the plane of the first two principal components of cohort states, and cell age by ergodic rate analysis. The math is derived in the vignette 'rcycle: the math'.
 }
 \author{
 \strong{Maintainer}: Rainer Machne \email{rainer.machne@gmail.com} (\href{https://orcid.org/ 0000-0002-1274-5099 }{ORCID})

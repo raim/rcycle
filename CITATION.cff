@@ -3,6 +3,7 @@ message: "If you use rcycle, please cite the version you used."
 title: "rcycle: Pulse Width-Modulated Transcription Models and Cell-Cycle Pseudophases"
 type: software
 version: 0.1.0
+license: MIT
 authors:
   - given-names: Rainer
     family-names: Machne

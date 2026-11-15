@@ -14,3 +14,4 @@
 ## release metadata, not package sources
 ^CITATION\.cff$
 ^RELEASE\.md$
+^LICENSE\.md$
