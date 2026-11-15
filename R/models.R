@@ -388,6 +388,83 @@ get_ramp <- function(k = 1, gamma, k0 = 0, dr, mu, phi, tau,
     unname(ramp)
 }
 
+#' Exact variance of the pulse width-modulated ODE models over a random phase.
+#'
+#' Variance (or squared coefficient of variation) of the periodic steady
+#' state over one period, i.e. over a uniformly random phase, with dilution
+#' \code{mu} in both phases (see \code{\link{get_rcycle}}). Unsynchronised
+#' cells sample a clock-like switch at random phases, so this is the
+#' variance between cells that a snapshot of them shows; main text Eq. 5
+#' of the tempalloc manuscript (M21.1) is its random-switch counterpart.
+#'
+#' The orbit consists of two exponential segments, each
+#' \code{dR/dt = q - l*R} from a start value \code{r0} for a time \code{T}:
+#' ON (\code{q = k}, \code{l} = \code{gamma} for model \code{"k"} and
+#' \code{mu} otherwise, \code{r0 = R0}, \code{T = phi*tau}) and OFF
+#' (\code{q = k0}, \code{l = gamma = dr + mu}, \code{r0 = R1},
+#' \code{T = (1-phi)*tau}), with \code{R0}, \code{R1} from
+#' \code{\link{get_rcycle}}. With \code{c = q/l}, \code{d = r0 - c},
+#' \code{i1 = (1-exp(-l*T))/l} and \code{i2 = (1-exp(-2*l*T))/(2*l)}:
+#' \code{int R dt = c*T + d*i1} and
+#' \code{int R^2 dt = c^2*T + 2*c*d*i1 + d^2*i2}; for \code{l*T -> 0}
+#' (no loss in the ON phase) \code{r0*T + q*T^2/2} and
+#' \code{r0^2*T + r0*q*T^2 + q^2*T^3/3}. The variance is
+#' \code{(int R^2)/tau - mean^2}. For model \code{"k"} and small
+#' \code{gamma*tau} the relative variance approaches the sawtooth
+#' limit \code{(1-phi)^2 (gamma*tau)^2/12}. Constant loss with basal
+#' transcription is model \code{"k_dr_k0"} with \code{dr = 0} and
+#' \code{mu = gamma}.
+#'
+#' Added 2026-11-15 (Claude, for pwm snapshot_bound_plan.md); checked against
+#' numerical integration of the orbit (relative error below 1e-8).
+#' @inheritParams get_rcycle
+#' @param k transcription rate in the ON phase; the relative variance does
+#' not depend on its scale (with \code{k0} given relative to it).
+#' @param relative squared coefficient of variation, \code{Var/mean^2};
+#' otherwise the variance.
+#' @return numeric vector of (relative) variances.
+#' @seealso \code{\link{get_ramp}}, \code{\link{get_rmean}}
+#'@export
+get_rvar <- function(k = 1, gamma, k0 = 0, dr, mu, phi, tau,
+                     relative = TRUE,
+                     model = c('k', 'dr', 'k_dr', 'k_dr_k0')) {
+
+    model <- match.arg(model)
+    if ( missing(mu) ) mu <- 0
+    mu[is.na(mu)] <- 0                          # no growth
+    if ( missing(gamma) )
+        gamma <- dr + mu
+    cy <- get_rcycle(k = k, gamma = gamma, k0 = k0, mu = mu, phi = phi,
+                     tau = tau, model = model)
+    n <- nrow(cy)
+    rec <- function(v) rep_len(v, n)
+    k <- rec(k); gamma <- rec(gamma); mu <- rec(mu)
+    phi <- rec(phi); tau <- rec(tau)
+    k0 <- rec(if ( model == 'dr' ) k else
+              if ( model %in% c('k', 'k_dr') ) 0 else k0)
+    lon <- if ( model == 'k' ) gamma else mu   # loss rate in the ON phase
+    ## integrals of R and R^2 over one segment dR/dt = q - l*R, R(0) = r0
+    seg <- function(r0, q, l, T) {
+        x <- l*T
+        sm <- abs(x) < 1e-6
+        l1 <- ifelse(sm, 1, l)
+        cc <- q/l1
+        d <- r0 - cc
+        i1 <- -expm1(-x)/l1
+        i2 <- -expm1(-2*x)/(2*l1)
+        I1 <- ifelse(sm, r0*T + q*T^2/2, cc*T + d*i1)
+        I2 <- ifelse(sm, r0^2*T + r0*q*T^2 + q^2*T^3/3,
+                     cc^2*T + 2*cc*d*i1 + d^2*i2)
+        list(I1 = I1, I2 = I2)
+    }
+    on <- seg(cy$R0, k, lon, phi*tau)
+    off <- seg(cy$R1, k0, gamma, (1-phi)*tau)
+    m <- (on$I1 + off$I1)/tau
+    v <- pmax((on$I2 + off$I2)/tau - m^2, 0)
+    unname(if ( relative ) v/m^2 else v)
+}
+
+
 #' Exact rates of the pulse width-modulated ODE models from abundance data.
 #'
 #' Recovers the transcription rate \code{k}, the degradation rate \code{dr}
