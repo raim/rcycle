@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use rcycle, please cite the version you used."
+title: "rcycle: Pulse Width-Modulated Transcription Models and Cell-Cycle Pseudophases"
+type: software
+version: 0.1.0
+authors:
+  - given-names: Rainer
+    family-names: Machne
+    orcid: "https://orcid.org/0000-0002-1274-5099"
+repository-code: "https://github.com/raim/rcycle"
+abstract: >-
+  R package for periodic gene expression: exact periodic solutions of
+  pulse width-modulated transcription models (transcription switched ON
+  for a share of each period, with phase-switched degradation, basal
+  transcription and dilution by growth), their inversion from data to
+  rates, duty cycle and period, the variance of the periodic orbit over
+  a random phase, pseudophases of cyclic transcription from single-cell
+  snapshots, and cell age by ergodic rate analysis.
+keywords:
+  - gene expression
+  - transcription
+  - pulse width modulation
+  - cell cycle
+  - single-cell transcriptomics
+  - R

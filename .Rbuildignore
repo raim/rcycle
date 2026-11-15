@@ -11,3 +11,6 @@
 ^vignettes/pwm_cartoon.*\.png$
 ^vignettes/rcycle\.html$
 ^vignettes/pwm\.R$
+## release metadata, not package sources
+^CITATION\.cff$
+^RELEASE\.md$

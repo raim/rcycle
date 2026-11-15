@@ -1,0 +1,704 @@
+---
+title: "rcycle: the math"
+author: "Rainer Machn&eacute;"
+date: "`r format(Sys.time(), '%d %m %Y')`"
+output:
+    rmarkdown::html_vignette:
+        toc: true
+        toc_depth: 2
+        fig_caption: true
+bibliography: rcycle_math.bib
+vignette: >
+  %\VignetteIndexEntry{rcycle: the math}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+<!-- compile with
+rmarkdown::render("vignettes/rcycle_math.Rmd")
+runs in a few seconds; needs only rcycle (and deSolve for one figure)
+-->
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, fig.height = 2.7, fig.width = 6,
+                      fig.align = "center")
+library(rcycle)
+## relative difference, for the checks below
+rdiff <- function(x, y) max(abs(x - y)/abs(y))
+## stop the build if a check fails: TRUE, or a difference below tol
+ok <- function(x, tol = 1e-10) {
+    stopifnot(if ( is.logical(x) ) all(x) else all(x < tol))
+    x
+}
+```
+
+This document derives the formulas that rcycle computes, in the
+notation of the code. For each result it names the function and the
+test in `tests/testthat` that checks the code against the formula, most
+of them against numerical integration of the ODEs. The R chunks below
+recompute a few of the checks (`ok()` stops the build if code and
+formula disagree).
+
+The analytic solutions of the pulse width-modulated (PWM) models were
+derived by the package author in December 2025 to January 2026; the exact
+solutions with dilution in both phases (`get_rcycle` and the inversions
+that use it) were added in September 2026, and the orbit variance
+(`get_rvar`) on 2026-11-15, both with Claude (Anthropic).
+
+**Notation.**
+
+| symbol | code | meaning |
+|---|---|---|
+| $R(t)$ | `R` | transcript abundance (per cell) |
+| $\kappa(t)\in\{0,1\}$ | `kappa`, `hocf(t)` | promoter state: 1 ON, 0 OFF |
+| $\tau$ | `tau` | period of the switch |
+| $\varphi$ | `phi` | duty cycle, the share of the period in the ON phase |
+| $t_\mathrm{on}=\varphi\tau$, $t_\mathrm{off}=(1-\varphi)\tau$ | `a`, `b` (inside `.pwm_cycle`) | durations of the two phases |
+| $k$ | `k` | transcription rate in the ON phase |
+| $k_0$ | `k0` | basal transcription rate in the OFF phase |
+| $\delta$ | `dr` | transcript degradation rate |
+| $\mu$ | `mu` | growth rate (dilution) |
+| $\gamma=\delta+\mu$ | `gamma` | total loss rate in the OFF phase |
+| $\bar R$ | `R`, `mean` | mean over one period |
+| $R_0$, $R_1$ | `R0`, `R1` | $R$ at the start and the end of the ON phase |
+| $A=R_\mathrm{max}-R_\mathrm{min}$, $a=A/\bar R$ | `A`, `a` | absolute and relative amplitude |
+
+Two letters are used twice, in the code as here: `a` is the relative
+amplitude in the arguments of the inversions but $t_\mathrm{on}$ inside
+`.pwm_cycle`, and `phi` is the duty cycle of the models but the rank
+phase angle of the pseudophase (last part).
+
+# The pulse width-modulated models
+
+The promoter switches ON at the start of each period and OFF after
+$\varphi\tau$,
+$$
+\kappa(t) = \begin{cases} 1 & (t \bmod \tau) < \varphi\tau\\
+0 & \text{otherwise.}\end{cases}
+$$
+(`pwm_simple`, with a phase shift; the tests pass this as `hocf` to the
+ODEs.) The four ODE models (`pwmode_k`, `pwmode_dr`, `pwmode_k_dr`,
+`pwmode_k_dr_k0`, right-hand sides for `deSolve::ode`) are
+$$
+\begin{aligned}
+\texttt{k}:&\quad \frac{dR}{dt} = \kappa k - (\delta+\mu)R\\
+\texttt{dr}:&\quad \frac{dR}{dt} = k - \big((1-\kappa)\delta+\mu\big)R\\
+\texttt{k\_dr}:&\quad \frac{dR}{dt} = \kappa k - \big((1-\kappa)\delta+\mu\big)R\\
+\texttt{k\_dr\_k0}:&\quad \frac{dR}{dt} = \kappa k + (1-\kappa)k_0
+- \big((1-\kappa)\delta+\mu\big)R
+\end{aligned}
+\tag{1}
+$$
+Model `k` switches transcription and keeps degradation constant;
+`dr` keeps transcription constant and switches degradation OFF in the ON
+phase; `k_dr` switches both in anti-phase; `k_dr_k0` adds a basal rate
+in the OFF phase. Dilution $\mu$ acts in both phases. In every phase each
+model is a linear ODE with constant coefficients,
+$$
+\frac{dR}{dt} = q - \ell R\,,
+\tag{2}
+$$
+with input $q$ and loss rate $\ell$:
+
+| model | ON: $q$, $\ell$ | OFF: $q$, $\ell$ |
+|---|---|---|
+| `k` | $k$, $\gamma$ | $0$, $\gamma$ |
+| `dr` | $k$, $\mu$ | $k$, $\gamma$ |
+| `k_dr` | $k$, $\mu$ | $0$, $\gamma$ |
+| `k_dr_k0` | $k$, $\mu$ | $k_0$, $\gamma$ |
+
+Constant loss with basal transcription,
+$dR/dt = \kappa k + (1-\kappa)k_0 - \gamma R$ (the paper's time-share
+model, see the last section), is model `k_dr_k0` with $\delta=0$ and
+$\mu=\gamma$; `get_rcycle`, `get_rmean`, `get_ramp` and `get_rvar` are
+exact for it with these arguments. It has no model name of its own yet
+(`kb` in the README's TODO).
+
+# The exact periodic steady state
+
+**One phase.** Eq. 2 from $R(0)=r_0$ for a time $T$ has the solution
+$$
+R(t) = \frac{q}{\ell} + \Big(r_0-\frac{q}{\ell}\Big)e^{-\ell t},
+\qquad
+\int_0^T R\,dt = r_0\,i(\ell,T) + q\,\frac{T - i(\ell,T)}{\ell}\,,
+\qquad i(\ell,T)=\frac{1-e^{-\ell T}}{\ell}\,.
+\tag{3}
+$$
+$R$ relaxes monotonically towards $q/\ell$, so within a phase the
+extremes lie at its ends.
+
+**The periodic orbit** (`get_rcycle`, internally `.pwm_cycle`). With
+$\ell_\mathrm{on}$ the loss rate in the ON phase ($\gamma$ for model `k`,
+$\mu$ otherwise), $q_\mathrm{off}$ the OFF input ($k_0$; $k$ for `dr`; 0
+for `k` and `k_dr`), and
+$$
+e_A = e^{-\ell_\mathrm{on} t_\mathrm{on}},\quad
+e_B = e^{-\gamma t_\mathrm{off}},\quad
+i_A = i(\ell_\mathrm{on}, t_\mathrm{on}),\quad
+i_B = i(\gamma, t_\mathrm{off}),
+$$
+the end of the ON phase is $R_1 = R_0 e_A + k\,i_A$, and the end of the
+OFF phase must return to $R_0$, $R_0 = R_1 e_B + q_\mathrm{off}\,i_B$.
+The fixed point is
+$$
+R_0 = \frac{q_\mathrm{off}\,i_B + k\,i_A\,e_B}{1-e_Ae_B}\,,\qquad
+R_1 = R_0e_A + k\,i_A\,,
+\tag{4}
+$$
+and the mean over one period, from the integral in Eq. 3,
+$$
+\bar R = \frac{1}{\tau}\Big[R_0\,i_A + k\,\frac{t_\mathrm{on}-i_A}{\ell_\mathrm{on}}
++ R_1\,i_B + q_\mathrm{off}\,\frac{t_\mathrm{off}-i_B}{\gamma}\Big]\,.
+\tag{5}
+$$
+For $\ell_\mathrm{on}t_\mathrm{on}<10^{-8}$ the code uses the expansions
+$i_A\approx t_\mathrm{on}-\ell_\mathrm{on}t_\mathrm{on}^2/2$ and
+$(t_\mathrm{on}-i_A)/\ell_\mathrm{on}\approx
+t_\mathrm{on}^2/2-\ell_\mathrm{on}t_\mathrm{on}^3/6$, which make
+$\mu\to0$ stable. $R_\mathrm{min}=\min(R_0,R_1)$,
+$R_\mathrm{max}=\max(R_0,R_1)$. For the models with phase-switched
+degradation, $R$ rises during the ON phase if $k/\mu > k_0/\gamma$ (the
+normal regime) and falls otherwise (the reversed regime, possible only
+for `k_dr_k0` with a high basal rate).
+
+`get_rmean` returns $\bar R$ (Eq. 5), `get_ramp` the amplitude
+$R_\mathrm{max}-R_\mathrm{min}$, divided by $\bar R$ for
+`relative=TRUE`. The relative amplitude does not depend on the scale of
+$k$ (with $k_0/k$ fixed).
+
+*Tests* (`test-rates-growth.R`): "get_rcycle agrees with the ODEs, incl.
+the reversed regime" ($R_0$, $R_1$, extremes and mean against `deSolve`
+integration of all four `pwmode_*`); "get_ramp agrees with the ODEs and
+with get_ramp_nogrowth for mu = 0". (`test-rmean-ode.R`): "get_rmean
+agrees with the ODEs for mu > 0"; "get_rmean is stable for very small
+mu".
+
+```{r orbit, fig.cap="Periodic orbits of the four models (Eq. 3-4, lines) and numerical integration of the ODEs from R = 0 after 30 periods (points). k = 1, k0 = 0.3, dr = 1, mu = 0.1, phi = 0.4, tau = 3."}
+## the orbit from get_rcycle: two exponential segments (Eq. 3)
+orbit <- function(t, k, k0, dr, mu, phi, tau, model) {
+    cy <- get_rcycle(k = k, k0 = k0, dr = dr, mu = mu, phi = phi,
+                     tau = tau, model = model)
+    g <- dr + mu
+    lon <- if ( model == "k" ) g else mu
+    q0 <- switch(model, k = 0, k_dr = 0, dr = k, k_dr_k0 = k0)
+    s <- t %% tau
+    ifelse(s < phi*tau, k/lon + (cy$R0 - k/lon)*exp(-lon*s),
+           q0/g + (cy$R1 - q0/g)*exp(-g*(s - phi*tau)))
+}
+P <- list(k = 1, k0 = .3, dr = 1, mu = .1, phi = .4, tau = 3)
+models <- c("k", "dr", "k_dr", "k_dr_k0")
+t <- seq(0, 2*P$tau, length.out = 401)
+par(mai = c(.5, .5, .1, .1), mgp = c(1.3, .3, 0), tcl = -.25)
+R <- sapply(models, function(m) do.call(orbit, c(list(t = t), P,
+                                                 model = m)))
+matplot(t, R, type = "l", lty = 1, col = 1:4, xlab = "time t",
+        ylab = "R(t)")
+legend("topleft", models, col = 1:4, lty = 1, bty = "n", cex = .8)
+if ( requireNamespace("deSolve", quietly = TRUE) ) {
+    hocf <- function(t) as.numeric(((t/P$tau) %% 1) < P$phi - 1e-9)
+    fun <- list(k = pwmode_k, dr = pwmode_dr, k_dr = pwmode_k_dr,
+                k_dr_k0 = pwmode_k_dr_k0)
+    ## fixed steps, with the switches on the grid
+    tt <- seq(0, 32*P$tau, by = P$tau/200)
+    show <- which(tt >= 30*P$tau)[c(TRUE, rep(FALSE, 15))]
+    for ( i in seq_along(models) ) {
+        out <- deSolve::ode(c(R = 0), tt, fun[[models[i]]],
+                            unlist(P[c("k", "k0", "dr", "mu")]),
+                            hocf = hocf, method = "rk4")
+        points(tt[show] - 30*P$tau, out[show, "R"], col = i, cex = .6)
+    }
+}
+```
+
+## Model `k`: the mean does not depend on the period
+
+With constant loss, $\ell_\mathrm{on}=\gamma$, averaging Eq. 1 over one
+period of the periodic orbit gives $0 = \varphi k - \gamma\bar R$, so
+$$
+\bar R = \frac{\varphi k}{\gamma}
+\tag{6}
+$$
+at every period (`get_rmean` returns this directly). With
+$x=\gamma\tau$, Eq. 4 gives
+$R_\mathrm{max}-R_\mathrm{min} = \frac{k}{\gamma}
+\frac{(1-e^{-\varphi x})(1-e^{-(1-\varphi)x})}{1-e^{-x}}$, and the
+relative amplitude
+$$
+a = \frac{(1-e^{-\varphi x})(1-e^{-(1-\varphi)x})}{\varphi\,(1-e^{-x})}\,,
+\tag{7}
+$$
+which `get_ramp_nogrowth` computes for model `k`; it rises monotonically
+from 0 ($x\to0$) to $1/\varphi$ ($x\to\infty$). Model `k` is therefore
+exact in the closed forms below for any $\mu$.
+
+```{r modelk}
+cy <- get_rcycle(k = 2, dr = 1.2, mu = .2, phi = .3, tau = 2, model = "k")
+x <- 1.4*2
+ok(c(mean = rdiff(cy$mean, .3*2/1.4),
+     a = rdiff((cy$Rmax - cy$Rmin)/cy$mean,
+               (1 - exp(-.3*x))*(1 - exp(-.7*x))/(.3*(1 - exp(-x))))))
+```
+
+## Closed forms without dilution in the ON phase
+
+The functions `get_rmean_nogrowth`, `get_ramp_nogrowth`,
+`get_rates_nogrowth` and `get_times_nogrowth` are the closed forms of the
+earlier slides (`pwm_equ.md`). For the models with phase-switched
+degradation they assume **no loss at all in the ON phase**
+($\ell_\mathrm{on}=0$; $\gamma=\delta+\mu$ acts in the OFF phase only).
+They are exact for $\mu=0$ (or missing, or `NA`), where they agree with
+`get_rcycle`, and, for model `k`, at any $\mu$; with $\mu>0$ they
+describe a different ODE, not the `pwmode_*` models, and give a higher
+mean.
+
+With $\ell_\mathrm{on}=0$, $R$ rises linearly in the ON phase by
+$A = k\varphi\tau$, which is the absolute amplitude, and with
+$y=\gamma(1-\varphi)\tau$ Eq. 4 becomes
+$$
+R_\mathrm{min} = R_0 = \frac{k_0}{\gamma} + \frac{k\varphi\tau}{e^{y}-1}\,,
+\qquad
+R_\mathrm{max} = R_1 = R_0 + k\varphi\tau\,.
+\tag{8}
+$$
+The OFF integral is $(q_\mathrm{off}t_\mathrm{off} + R_1 - R_0)/\gamma$,
+and with $\frac{1}{e^y-1}+\frac12=\frac12\coth\frac{y}{2}$ the mean is
+$$
+\bar R = \frac{q_\mathrm{off}}{\gamma} + \frac{\varphi k}{\gamma}
++ \frac{\varphi^2 k\tau}{2}\coth\frac{y}{2}\,,
+\tag{9}
+$$
+with $q_\mathrm{off}=0$ (`k_dr`), $k$ (`dr`) or $k_0$ (`k_dr_k0`)
+(`get_rmean_nogrowth`; `use.coth=FALSE` evaluates
+$\coth\frac{y}{2}=\frac{e^y+1}{e^y-1}$ with `expm1`). Divided by
+$A=k\varphi\tau$, with $x=\gamma\tau$,
+$$
+\frac1a = \frac{\bar R}{A} = \frac{1}{x}\Big(1+\frac{q_\mathrm{off}}{k\varphi}\Big)
++ \frac{\varphi}{2}\coth\frac{(1-\varphi)x}{2}\,,
+\tag{10}
+$$
+the relative amplitude of `get_ramp_nogrowth` (`term1`, `term2`); for
+`dr`, $1+q_\mathrm{off}/(k\varphi)=1+1/\varphi$. For `k_dr_k0`, Eq. 8 and
+9 also give the trough relative to the amplitude,
+$$
+\frac{\bar R-R_\mathrm{min}}{A} = \frac1x + \frac{\varphi}{2}
+- \frac{1-\varphi}{e^{(1-\varphi)x}-1}\,,
+\tag{11}
+$$
+which does not contain $k_0$.
+
+*Tests* (`test-rmean-ode.R`): "get_rmean_nogrowth is exact for the model
+without dilution in the ON phase" (ODE without ON loss); "get_rmean and
+get_rmean_nogrowth agree for mu = 0 and for model k". (`test-rmean.R`):
+the `coth` and `expm1` forms agree. (`test-ramp.R`): relative and
+absolute amplitudes agree, $a=A/\bar R$. (`test-growth-dispatch.R`):
+"get_rmean and get_ramp without growth rate equal the closed forms".
+
+```{r nogrowth}
+## mu = 0: closed forms (Eq. 9, 10) = exact orbit (Eq. 4, 5)
+p <- list(k = 3, k0 = .5, dr = 1.5, mu = 0, phi = .35, tau = 2.5)
+ok(sapply(c("dr", "k_dr", "k_dr_k0"), function(m)
+    c(mean = rdiff(do.call(get_rmean_nogrowth, c(p, model = m)),
+                   do.call(get_rmean, c(p, model = m))),
+      a = rdiff(do.call(get_ramp_nogrowth, c(p, model = m)),
+                do.call(get_ramp, c(p, model = m))))))
+```
+
+# Inversions: from data to rates and times
+
+The forward functions map rates ($k$, $\delta$, $k_0$) and times
+($\varphi$, $\tau$) to the mean, amplitude and trough of the orbit. The
+inversions take the measured mean $\bar R$, relative amplitude $a$ (or
+$A$) and, for `k_dr_k0`, the minimum $R_\mathrm{min}$ (or maximum), and
+return either the rates given the times (`get_rates`) or the times given
+the rates (`get_times`).
+
+## Without growth: closed forms
+
+**Rates** (`get_rates_nogrowth`). The relative amplitude depends on
+$\gamma$ and $\tau$ only through $x=\gamma\tau$, which `get_degradation`
+finds with `stats::uniroot` over `lower`, `upper` (default $10^{-6}$ to
+20) as the root of the model's equation:
+
+| model | root function | equation in $x=\gamma\tau$ | solution exists and is unique for |
+|---|---|---|---|
+| `k` | `root_k` | $a\varphi = \frac{(1-e^{-\varphi x})(1-e^{-(1-\varphi)x})}{1-e^{-x}}$ (Eq. 7) | $0<a<1/\varphi$ |
+| `k_dr` | `root_k_dr` | $\frac1a = \frac{\varphi}{e^{(1-\varphi)x}-1}+\frac{\varphi}{2}+\frac1x$ (Eq. 10) | $0<a<2/\varphi$ |
+| `dr` | `root_dr` | $\frac1a = \frac{\varphi}{e^{(1-\varphi)x}-1}+\frac{\varphi}{2}+\frac{1+1/\varphi}{x}$ | $0<a<2/\varphi$ |
+| `k_dr_k0` | `root_k_dr_k0` | $\frac{1-R_\mathrm{min}/\bar R}{a} = \frac{\varphi-1}{e^{(1-\varphi)x}-1}+\frac{\varphi}{2}+\frac1x$ (Eq. 11) | $\frac{\varphi}{2}<\frac{1-R_\mathrm{min}/\bar R}{a}<\frac12$ |
+
+The `*_coth` variants are the same equations with
+$\frac{\varphi}{e^{y}-1}+\frac{\varphi}{2}=\frac{\varphi}{2}\coth\frac{y}{2}$.
+Each right-hand side is strictly monotone in $x$, so a root is unique
+when it exists. For `k_dr` and `dr`,
+$\frac{d}{dx}\big[\frac{c}{x}+\frac{\varphi}{2}\coth\frac{(1-\varphi)x}{2}\big]
+= -\frac{c}{x^2}-\frac{\varphi(1-\varphi)}{4\sinh^2((1-\varphi)x/2)}<0$.
+For `k_dr_k0`, with $y=(1-\varphi)x$, the derivative is
+$-\frac1{x^2}+\frac{(1-\varphi)^2}{4\sinh^2(y/2)}<-\frac1{x^2}+\frac{(1-\varphi)^2}{y^2}=0$,
+since $\sinh z>z$; the right-hand side falls from $\frac12$ ($x\to0$) to
+$\frac\varphi2$ ($x\to\infty$). For `k`, Eq. 7 rises monotonically
+(checked numerically on a grid of $\varphi$ and $x$, see below). Then
+$\gamma=x/\tau$, $\delta=\gamma-\mu$ (`NA` if negative), and
+$$
+k = \frac{\gamma\bar R}{\varphi}\ \ (\texttt{k}),\qquad
+k = \frac{A}{\varphi\tau}\ \ (\text{others; }\texttt{get\_transcription}),
+$$
+and for `k_dr_k0` the basal rate from Eq. 8 (`get_basal`),
+$k_0=\gamma\big(R_\mathrm{min}-\frac{k\varphi\tau}{e^y-1}\big)$ or
+$k_0=\gamma\big(R_\mathrm{max}-k\varphi\tau\frac{e^y}{e^y-1}\big)$, the
+mean of both where both are given.
+
+**Times** (`get_times_nogrowth`, `get_tau`). For model `k`,
+$\varphi=\gamma\bar R/k$ (Eq. 6) and $\tau$ from the root of Eq. 7 in
+$\tau$ (`root_tau_k`). For the other models the ON time is fixed by the
+amplitude, $t_\mathrm{on}=\varphi\tau=A/k$, so `root_tau_dr`,
+`root_tau_k_dr`, `root_tau_k_dr_k0` are Eq. 10 and 11 with
+$\varphi=A/(k\tau)$, searched above the pole $\tau=A/k$ ($\varphi=1$)
+with `rootSolve::uniroot.all`; where several roots are found, the
+largest $\tau$ is taken. For `k_dr` and `dr` every term of the
+right-hand side falls with $\tau$ at fixed $t_\mathrm{on}$
+($\varphi=t_\mathrm{on}/\tau$ falls, $e^{\gamma(\tau-t_\mathrm{on})}$
+rises, and $(1+1/\varphi)/(\gamma\tau)=1/(\gamma\tau)+1/(\gamma t_\mathrm{on})$),
+so the root is unique; for `k_dr_k0` it is monotone on the grid checked
+below, but not proven.
+
+```{r roots}
+## the right-hand sides of the root equations are monotone
+x <- exp(seq(log(1e-4), log(50), length.out = 2000))
+mono <- function(f) all(diff(f) > 0) || all(diff(f) < 0)
+ok(sapply(c(.05, .3, .5, .8, .95), function(p) c(
+    k = mono(sapply(x, rcycle:::root_k, a = 0, phi = p)),
+    k_dr = mono(sapply(x, rcycle:::root_k_dr, a = Inf, phi = p)),
+    dr = mono(sapply(x, rcycle:::root_dr, a = Inf, phi = p)),
+    k_dr_k0 = mono(sapply(x, rcycle:::root_k_dr_k0, a = 1, phi = p, R = 1,
+                          Rmin = 1)))))
+```
+
+*Tests* (`test-growth-dispatch.R`): "get_rates without growth rate uses
+the closed forms"; "get_rates for model k is the closed form for any
+mu". (`test-times-growth.R`): "get_times without growth rate uses the
+closed forms" (and recovers $\varphi$, $\tau$ at $\mu=0$).
+(`test-get-fixes.R`): "get_basal returns k0 from Rmin, Rmax or both,
+ignoring NA";
+"get_times_nogrowth finds tau above the pole tau = A/k".
+(`test-roots.R`): "the closed-form root equations are monotone" (the
+uniqueness above, for `root_*` in $x$ and `root_tau_*` in $\tau$).
+
+## With growth: root finding on the exact orbit
+
+With $\mu>0$, the models with phase-switched degradation lose
+transcripts in the ON phase too, and the closed forms no longer hold.
+`get_rates` and `get_times` then invert `get_rcycle` numerically. For
+model `k` (exact in the closed forms) and when $\mu$ is missing, `NA` or
+0 for all inputs, both pass the call on to the `*_nogrowth` functions.
+
+**Rates** (`get_rates`), given $\varphi$, $\tau$, $\mu$. The relative
+amplitude and $R_\mathrm{min}/\bar R$ do not depend on the scale of $k$,
+so they are computed with $k=1$ and $q=k_0/k$:
+
+1. For `k_dr_k0`, for each trial $\delta$, find $q$ such that
+   $R_\mathrm{min}/\bar R$ matches the data. This ratio is monotone in
+   $q$ within each regime, normal ($q<\gamma/\mu$, $R$ rises while ON)
+   and reversed ($q>\gamma/\mu$), but not across them, so the regime is
+   an argument (`regime`).
+2. Find $\delta$ where $a(\delta)$ matches the data: bracket the sign
+   changes on a log grid (`lower`, `upper`, `n`), refine with
+   `stats::uniroot`; with several roots, the largest $\delta$.
+3. $k=\bar R/\bar R(k=1)$, $k_0=qk$.
+
+For `dr` and `k_dr`, $a(\delta)$ rises monotonically (checked on a grid
+of $\mu$, $\varphi$, $\tau$; below), so the root is unique; for
+`k_dr_k0` a single root was found numerically over typical YRO
+conditions, not proven.
+
+**Times** (`get_times`), given $k$, $\delta$ (or $\gamma$), $\mu$ and
+$k_0$. For a given $\tau$ the mean is monotone in $\varphi$, so
+$\varphi(\tau)$ is the root of $\bar R(\varphi,\tau)=\bar R_\mathrm{data}$
+on a $\varphi$ grid; then $\tau$ from
+$a(\varphi(\tau),\tau)=a_\mathrm{data}$ on a log grid of $\tau$. Roots
+with $\varphi$ at its bounds are discarded; of several, the largest
+$\tau$ is taken. Several roots occur where $R$ hardly oscillates (e.g.
+$k_0/\gamma$ close to $k/\mu$), and the amplitude then carries little
+information about $\tau$. Without $k_0$ (`k_dr_k0`), $k_0$ follows from
+the mean, which is linear in it,
+$k_0=(\bar R-\bar R(k_0=0))/\bar R(k=0,k_0=1)$, and $\varphi(\tau)$ from
+$R_\mathrm{min}$ instead.
+
+```{r growth}
+## a(dr) rises monotonically for dr and k_dr with growth
+dr <- exp(seq(log(1e-3), log(1e2), length.out = 500))
+G <- expand.grid(model = c("dr", "k_dr"), mu = c(.02, .4),
+                 phi = c(.1, .5, .9), tau = c(.5, 4),
+                 stringsAsFactors = FALSE)
+ok(all(mapply(function(m, mu, p, ta)
+    all(diff(get_ramp(dr = dr, mu = mu, phi = p, tau = ta,
+                      model = m)) > 0),
+    G$model, G$mu, G$phi, G$tau)))
+## round trip: rates -> data -> rates and times
+cy <- get_rcycle(k = 4, k0 = .6, dr = 1.1, mu = .15, phi = .3, tau = 3,
+                 model = "k_dr_k0")
+a <- (cy$Rmax - cy$Rmin)/cy$mean
+get_rates("k_dr_k0", a = a, R = cy$mean, Rmin = cy$Rmin, phi = .3,
+          tau = 3, mu = .15)
+get_times("k_dr_k0", a = a, R = cy$mean, k = 4, k0 = .6, dr = 1.1,
+          mu = .15)
+```
+
+*Tests* (`test-rates-growth.R`): "get_rates inverts get_rcycle, incl. the
+reversed regime"; "get_rates agrees with get_rates_nogrowth for mu -> 0,
+and takes Rmax or A"; "get_rates is vectorised and returns NA without a
+solution". (`test-times-growth.R`): "get_times inverts get_rcycle for all
+models, incl. the reversed regime"; "get_times for k_dr_k0 uses Rmin when
+k0 is not given". (`test-rates.R`): "get_rates and get_times recover each
+other's inputs" (rates from times, then the times back from those rates).
+
+# The variance of the orbit over a random phase
+
+Cells that run the same clock-like switch, unsynchronised, sample the
+periodic orbit at uniformly random phases. The variance between them is
+the variance of $R(t)$ over one period (`get_rvar`),
+$$
+\mathrm{Var}\,R = \frac1\tau\int_0^\tau R^2\,dt - \bar R^2\,.
+$$
+On each segment of Eq. 2, with $c=q/\ell$, $d=r_0-c$, $R=c+de^{-\ell t}$,
+$$
+\int_0^T R\,dt = cT + d\,i_1,\qquad
+\int_0^T R^2\,dt = c^2T + 2cd\,i_1 + d^2 i_2,\qquad
+i_1=\frac{1-e^{-\ell T}}{\ell},\ i_2=\frac{1-e^{-2\ell T}}{2\ell},
+\tag{12}
+$$
+and for $\ell T\to0$ (no loss in the ON phase, $\mu=0$)
+$\int R = r_0T+qT^2/2$, $\int R^2 = r_0^2T+r_0qT^2+q^2T^3/3$ (used for
+$\ell T<10^{-6}$). The two segments are ON ($q=k$,
+$\ell=\ell_\mathrm{on}$, $r_0=R_0$, $T=t_\mathrm{on}$) and OFF
+($q=q_\mathrm{off}$, $\ell=\gamma$, $r_0=R_1$, $T=t_\mathrm{off}$), with
+$R_0$, $R_1$ from Eq. 4. `relative=TRUE` returns
+$\mathrm{CV}^2=\mathrm{Var}\,R/\bar R^2$, which does not depend on the
+scale of $k$.
+
+**The sawtooth limit.** For model `k` and $\gamma\tau\ll1$, $R$ stays
+near $\bar R=\varphi k/\gamma$ and rises at $k-\gamma\bar R=k(1-\varphi)$
+for $\varphi\tau$, then falls back: a triangle wave of height
+$k\varphi(1-\varphi)\tau$, whose values are uniform over a random phase,
+so $\mathrm{Var}=(k\varphi(1-\varphi)\tau)^2/12$ and
+$$
+\mathrm{CV}^2 \approx \frac{(1-\varphi)^2(\gamma\tau)^2}{12}\,.
+\tag{13}
+$$
+
+```{r rvar}
+ok(c(sawtooth = rdiff(get_rvar(gamma = 1, phi = .3, tau = .01,
+                               model = "k"), .7^2*.01^2/12)), tol = 1e-4)
+```
+
+*Tests* (`test-rvar.R`): "get_rvar equals the numerically integrated
+orbit" (four models, a grid of $\varphi$ and $\tau$, relative error below
+$10^{-7}$); "get_rvar has the sawtooth limit for fast switching";
+"get_rvar: no loss in the ON phase and absolute variance".
+
+# The protein mean
+
+Proteins are translated from the transcripts at rate $\rho l$ per
+transcript ($\rho$ ribosomes per transcript, `rho`; elongation rate `l`)
+and lost by degradation $\delta_P$ (`dp`) and dilution,
+$$
+\frac{dP}{dt} = \rho l\,\kappa_P(t)\,R - (\mu+\delta_P)P\,.
+$$
+The loss rate is constant, so averaging over a period of the periodic
+state gives exactly
+$$
+\bar P = \frac{\rho l\,\langle\kappa_P R\rangle}{\mu+\delta_P}\,.
+\tag{14}
+$$
+`get_pmean` with `p.model="const"` ($\kappa_P=1$) returns
+$\bar P=\rho l\bar R/(\mu+\delta_P)$, exact, with $\bar R$ from
+`get_rmean` if not given. With `p.model="phi"` (translation only for a
+share $\varphi_P$, `phip`), it returns $\varphi_P\,\rho l\bar R/(\mu+\delta_P)$,
+which replaces $\langle\kappa_PR\rangle$ by $\varphi_P\bar R$. That is
+exact if the translation phase and $R$ are uncorrelated (e.g. $R$
+constant), and an approximation otherwise: if translation runs in the ON
+phase of transcription, $R$ is higher then and the exact mean is higher:
+by 14% in the example below, where Eq. 14 is evaluated with the ON
+integral of Eq. 3 (it matches the ODE in `test-pmean-ode.R`'s setting).
+
+```{r pmean}
+## translation in the transcription ON phase: <kappa R> from the ON
+## integral of Eq. 3 (k_dr_k0, normal regime)
+p <- list(k = 10, k0 = 1, dr = 1.5, mu = .1, phi = .4, tau = 2)
+cy <- do.call(get_rcycle, c(p, model = "k_dr_k0"))
+lon <- p$mu; ton <- p$phi*p$tau
+iA <- (1 - exp(-lon*ton))/lon
+onR <- (cy$R0*iA + p$k*(ton - iA)/lon)/p$tau     # <kappa R>
+exact <- 5*.2*onR/(p$mu + .05)
+approx <- do.call(get_pmean, c(list(rho = 5, l = .2, dp = .05, phip = p$phi,
+                                    r.model = "k_dr_k0", p.model = "phi"),
+                               p))
+c(exact = exact, get_pmean = approx, ratio = approx/exact)
+```
+
+*Tests* (`test-pmean-ode.R`): "get_pmean equals the protein ODE for
+constant translation"; "get_pmean with translation in a phase is exact
+for constant R". (`test-get-fixes.R`): "get_pmean with R missing uses
+the rates passed, not the environment".
+
+# Phases from single-cell snapshots
+
+## Cohort states
+
+A cohort $j$ is a set $G_j$ of genes that peak together. Its state in
+cell $c$, with counts $y_{gc}$ and total $n_c$, is the mean count share
+of its genes (`cohort_states`; `get_states` with `normalize_counts`),
+$$
+S_{jc} = \frac{1}{|G_j|}\sum_{g\in G_j}\frac{y_{gc}}{n_c}\,.
+$$
+*Test* (`test-phasetime.R`): "cohort_states is the mean fraction per
+gene".
+
+## The pseudophase
+
+`get_pseudophase` takes the states $S$ ($m$ cohorts $\times$ $n$ cells),
+optionally $\log_{10}(S+1)$, centres each cohort (row) over cells, and
+runs `stats::prcomp` with the cohorts as observations and the cells as
+variables: each cell's column is centred and, with `scale=TRUE`, scaled
+to unit variance over cohorts, $Z$. With the singular value
+decomposition $Z=UDV^\top$, the rotation $V$ ($n\times m$) holds the
+cells and the scores $UD$ the cohorts. The cell's phase angle is the
+angle of its loadings in the plane of the first two components,
+$$
+\theta_c = \operatorname{atan2}(V_{c2}, V_{c1})\,,
+$$
+with amplitude $\sqrt{V_{c1}^2+V_{c2}^2}$ (`rotation.phase`: `theta`,
+`amplitude`; and a 3D angle `pphi` $=\arccos(V_{c3}/\lVert V_{c\cdot}\rVert)$).
+The cohorts' angles are those of their scores, $\theta_j =
+\operatorname{atan2}((UD)_{j2}, (UD)_{j1})$ (`x.phase`).
+
+*Why a circle.* If cohort $j$ peaks at phase $\psi_j$ and cell $c$ is at
+$\theta_c$, a cosine profile $S_{jc}=s_j + A_c\cos(\psi_j-\theta_c)$ with
+evenly spaced $\psi_j$ becomes, after centring and scaling,
+$Z_{jc}\propto\cos\psi_j\cos\theta_c+\sin\psi_j\sin\theta_c$, a
+matrix $CW^\top$ of rank 2 with $C=(\cos\psi_j,\sin\psi_j)$ and
+$W=(\cos\theta_c,\sin\theta_c)$. Its first two right singular vectors
+are $V=WM$ for a $2\times2$ matrix $M$. If the cells are spread evenly
+over the cycle, $W^\top W\propto I$, $M$ is a rotation (or reflection),
+and the angle of a cell's loadings is its phase, up to a constant shift
+and the direction, which the decomposition does not fix. Otherwise $M$
+maps the circle to an ellipse, and the angle keeps the cells' circular
+order but not their spacing; so do unevenly spaced cohorts and
+non-cosine profiles, as long as the loop does not cross itself. This is
+the reading of @Alter2000, whose second and third eigengenes of the
+cell-cycle time series fit a sine and a cosine of the period.
+
+*Rank phase.* The order is used, the spacing is not: the rank phase is
+$\varphi_c=2\pi\,\mathrm{rank}(\theta_c)/n-\pi$, shifted so that it is
+0 where $\theta=0$ (linear interpolation) and wrapped to $-\pi\ldots\pi$
+(`phase_rank`, `align_phase`; column `phi`). The cohorts' rank phases
+are interpolated from the cells' $(\theta_c,\varphi_c)$ at $\theta_j$
+(circular linear interpolation, `approx_phase`). `revert.phase=TRUE`
+reverses all phases if the cohort order runs backwards
+(`revert_phase`).
+
+*Tests* (`test-pseudophase.R`): "get_pseudophase recovers the phase of
+cosine cohort profiles" (exactly, up to shift and direction, for evenly
+spread cells; the order for randomly spread cells; within 0.15 rad median
+with Poisson noise); "the rank phase is uniform and aligned at theta = 0".
+(`test-phasetime.R`): "phase_time recovers ages from the cohort
+pseudophase".
+
+## The division phase
+
+`division_phase` chains these steps for the division cycle: cohort
+states from the counts (`cohort_states`), the pseudophase from the
+phase cohorts, its direction such that the peaks of the landmark
+cohorts (e.g. Spellman's M/G1, G1, S, G2, M) come in the given order
+(`orient_phase`), per-cell quality against Poisson noise
+(`cell_quality`, optionally removing noise cells and recomputing), the
+ERA age with the origin at the peak of the first landmark cohort
+(`phase_time`), and the landmarks and their durations
+(`phase_landmarks`, `phase_durations`). The `phase_time` vignette has the
+details and the derivations of the quality and landmark steps.
+
+*Test* (`test-phasetime.R`): "division_phase recovers ages, durations and
+their CIs".
+
+## Ergodic rate analysis: from order to age
+
+In an asynchronous population growing exponentially with doubling time
+$T$ (rate $\alpha=\ln2/T$), if every cell divides at age $T$, the cells
+of age $a$ were born when the population was smaller by $e^{-\alpha a}$,
+so the age density is $p(a)=2\alpha e^{-\alpha a}$ on $[0,T]$ (its
+integral is 1 since $e^{-\alpha T}=\frac12$). The fraction of cells
+younger than $a$ is
+$$
+F(a) = 2 - 2^{1-a/T}\qquad(\texttt{era\_fraction})\,,
+\tag{15}
+$$
+and its inverse gives the age of a cell from the fraction $F$ of all
+cells between division and itself [ergodic rate analysis, @Kafri2013],
+$$
+a = T\big(1-\log_2(2-F)\big)\qquad(\texttt{era\_age})\,.
+\tag{16}
+$$
+`phase_time` counts $F_c=(\mathrm{rank}_c-\frac12)/n$ from the origin
+along the phase. A group of cells that receives a share $s$ of the
+newborn cells and holds a fraction $f$ of all cells in a phase that
+starts at division lasts $-T\log_2(1-f/(2s))$ (`era_duration`; $s=1$ is
+Eq. 16, $s=\frac12$ for mothers or daughters of budding yeast). The
+`phase_time` vignette derives Eq. 16 from the cell flux along the cycle
+[@Kafri2013, Box 2] and treats asymmetric division.
+
+```{r era}
+F <- c(.1, .5, .9)
+ok(rdiff(era_fraction(era_age(F, T = 2), T = 2), F))
+rbind(F = F, age = era_age(F), back = era_fraction(era_age(F)))
+```
+
+*Tests* (`test-phasetime.R`): "era_age, era_fraction and era_duration are
+consistent"; "ERA recovers ages from the order of exponentially growing
+cells"; "group_durations recovers daughter and mother G1 durations";
+"ERA age at G1 exit is a weighted mean over mothers and daughters".
+
+# Notation and results in the tempalloc manuscript
+
+The manuscript's Appendix (M1, M5, M11, M12, M17, M21) states some of
+the same math. Where the two differ:
+
+| here (rcycle) | Appendix | note |
+|---|---|---|
+| $\kappa(t)$ | $f_i(t)$, the telegraph signal | same switch; the Appendix allows any $f$ (M1.1) |
+| `k_dr`, `k_dr_k0`: no degradation while ON | $g_i(t)$, decay modulated in time (M1.1, M1.5, M5.5) | `k_dr` is $g_i=1-f_i$; every number in the main text assumes $g_i=1$, i.e. model `k` |
+| $\gamma=\delta+\mu$ | $\gamma_i$ (M1, M5), $\lambda_i$ (M11, M12) | the same total loss rate |
+| $a$, relative amplitude | $a=e^{-\gamma\varphi\tau}$, $b=e^{-\gamma(1-\varphi)\tau}$ (M1, M12) | different meaning of $a$; here $e_A$, $e_B$ |
+| Eq. 6 | M1.3 | same |
+| Eq. 4 for model `k`, $R_\mathrm{max}=\frac{k}{\gamma}\frac{1-e_A}{1-e_Ae_B}$ | M1, $R_\mathrm{max}=(1-a)/(1-ab)$ in units of $k/\gamma$ | same |
+| `k_dr_k0` with $\delta=0$, $\mu=\gamma$, $k_0=qk$ | M5.1 mean, M12.4 trough $R_\mathrm{min}/R_\mathrm{max}$ | same model (constant loss, basal fraction $q$); checked below |
+| Eq. 12, 13 (`get_rvar`) | M21.4, M21.2 | same; M21.1 and M21.5 (random switch) are not in rcycle |
+| Eq. 16, $F$ | M17.1, $x$ | same |
+| `get_pseudophase` | M16 | M16.1 orients the angle by bulk phases of held-out genes; not in rcycle |
+| (none) | M1.4 measured duty cycle $d$; M11 first-harmonic filter | not in rcycle |
+
+```{r appendix}
+## M12.4 and M5.1 from get_rcycle (constant loss g, basal fraction q)
+g <- 1.3; ph <- .3; ta <- 2; q <- .2
+cy <- get_rcycle(k = 1, k0 = q, dr = 0, mu = g, phi = ph, tau = ta,
+                 model = "k_dr_k0")
+ea <- exp(-g*ph*ta); eb <- exp(-g*(1 - ph)*ta)
+ok(c(M12.4 = rdiff(cy$Rmin/cy$Rmax,
+                   eb + q*(1 - eb)*(1 - ea*eb)/((1 - ea) + q*ea*(1 - eb))),
+     M5.1 = rdiff(cy$mean, (ph + (1 - ph)*q)/g)))
+```
+
+# Code and formula: what does not match
+
+Checked on 2026-11-15; reported, not changed.
+
+* `pwm_k` (the Fourier-series solution of model `k`, not covered here)
+  takes a `k0` that is added in **both** phases, $dR/dt=\kappa k+k_0-\gamma
+  R$, mean $(\varphi k+k_0)/\gamma$; in `pwmode_k_dr_k0` and
+  `get_rcycle`, $k_0$ is the rate in the OFF phase only.
+* `get_pmean(p.model="phi")` is the approximation
+  $\langle\kappa_PR\rangle\approx\varphi_P\bar R$ (documented in the
+  function); with translation in the transcription ON phase it is below
+  the exact Eq. 14 (example above).
+* The `get_rcycle` help says $R$ relaxes "towards k/mu in the ON phase";
+  for model `k` the ON target is $k/\gamma$.
+
+# References

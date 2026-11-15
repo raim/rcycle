@@ -4,6 +4,22 @@ A fast and scalable method to determine a `pseudophase` of cyclic transcription 
 
 ![https://vecteezy.com](vignettes/elephant.png)
 
+## Math
+
+The vignette [rcycle: the math](vignettes/rcycle_math.Rmd) derives what
+the package computes: the pulse width-modulated transcription models,
+their exact periodic steady state with dilution in both phases, the
+closed forms without it, the inversions from data to rates, duty cycle
+and period (and when they are unique), the variance of the periodic
+orbit over a random phase, the protein mean, the pseudophase, and the
+cell age by ergodic rate analysis. Each result names the function and
+the test in `tests/testthat` that checks the code against it. Render it
+with `rmarkdown::render("vignettes/rcycle_math.Rmd")`, or after
+installing with vignettes, `vignette("rcycle_math", package="rcycle")`.
+
+To cite a fixed version, see [CITATION.cff](CITATION.cff) and the
+Zenodo DOI of the release ([RELEASE.md](RELEASE.md)).
+
 Plan for the division-cycle pseudophase in time (cell age by ergodic
 rate analysis, per-cell quality): [ROADMAP.md](ROADMAP.md).
 
