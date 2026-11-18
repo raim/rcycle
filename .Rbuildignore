@@ -15,3 +15,6 @@
 ^CITATION\.cff$
 ^RELEASE\.md$
 ^LICENSE\.md$
+^LLM_PROTOCOL\.md$
+^CLAUDE\.md$
+^AGENTS\.md$
