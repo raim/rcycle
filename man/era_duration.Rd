@@ -25,5 +25,11 @@ cells (both cells of each division count) and holds a fraction
 \code{f} of all cells before it leaves the phase, stays in the phase
 for \code{-T*log2(1-f/(2*share))}. With \code{share=1} (all cells)
 this is \link{era_age}; in budding yeast, mothers and daughters
-each get \code{share=1/2}.
+each get \code{share=1/2}. Assumptions as for \link{era_age}.
+}
+\references{
+Kafri R, Levy J, Ginzberg MB, Oh S, Lahav G, Kirschner
+MW (2013). Dynamics extracted from fixed cells reveal feedback
+linking cell growth to cell cycle. Nature 494:480-483.
+\doi{10.1038/nature11897}
 }

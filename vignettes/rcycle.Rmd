@@ -8,7 +8,7 @@ output:
         toc: true
         toc_depth: 2
         fig_caption: true
-bibliography: /home/raim/ref/tata.bib
+bibliography: rcycle.bib
 vignette: >
   %\VignetteIndexEntry{rcycle: PCA of Transcriptome Time Series}
   %\VignetteEngine{knitr::rmarkdown}
@@ -27,8 +27,6 @@ knitr::opts_knit$set(global.par = TRUE)
 par(mai=c(.5,.5,.5,.5),mgp=c(1.3,.3,0),tcl=-.25, cex.main=.75)
 require(rcycle)
 require(segmenTools)
-source("~/programs/rcycle/R/phases.R")
-source("~/programs/rcycle/R/plot.R")
 ```
 
 
@@ -56,8 +54,7 @@ TODO:
 
 ```{r load, echo=FALSE, include=TRUE}
 ## run pca in various versions, using data by Li and Klevecz (2006)
-script_path <- system.file("scripts", "li06_pca.R", package = "yourpackage")
-script_path <- "/home/raim/programs/rcycle/inst/scripts/li06_pca.R"
+script_path <- system.file("scripts", "li06_pca.R", package = "rcycle")
 if ( !exists("cphase") )
     source(script_path)
 ```
@@ -320,7 +317,7 @@ where standardization is useful for heterogeneous data.
 
 
 ```{r sim, echo=TRUE, include=TRUE, fig.width=10, fig.height=2}
-script_path <- "/home/raim/programs/rcycle/inst/scripts/simulate_pca.R"
+script_path <- system.file("scripts", "simulate_pca.R", package = "rcycle")
 source(script_path)
 ```
 
@@ -329,7 +326,7 @@ better reflects period, e.g. as radius (li06, machne22pre)
 
 ```{r dat, echo=TRUE, include=TRUE, fig.width=9, fig.height=3}
 par(mfcol = c(1, 3))
-script_path <- "/home/raim/programs/rcycle/inst/scripts/li06_plot.R"
+script_path <- system.file("scripts", "li06_plot.R", package = "rcycle")
 source(script_path)
 ```
 

@@ -47,5 +47,13 @@ has the phase column) and the settings in \code{phases$era}.
 Counts the cells from the origin (division) in the direction of
 increasing phase and converts each cell's fraction \code{F} into its
 age with \link{era_age}. Run it after \link{revert} and
-\link{shift}, which do not update the age.
+\link{shift}, which do not update the age. The ages are only as good
+as the order of the cells and the origin: see \link{era_age} for the
+assumptions.
+}
+\references{
+Kafri R, Levy J, Ginzberg MB, Oh S, Lahav G, Kirschner
+MW (2013). Dynamics extracted from fixed cells reveal feedback
+linking cell growth to cell cycle. Nature 494:480-483.
+\doi{10.1038/nature11897}
 }

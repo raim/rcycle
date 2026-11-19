@@ -21,6 +21,28 @@ doubling time \code{T}, a cell that has a fraction \code{F} of all
 cells between division and itself has the age
 \code{T*(1-log2(2-F))} (ergodic rate analysis, Kafri et al. 2013).
 }
+\details{
+Assumptions: the population is in balanced exponential growth
+(asynchronous, with a steady distribution of cells along the cycle,
+as in exponential batch growth or a chemostat at steady state), and
+\code{T} is the doubling time of the population (in a chemostat,
+\code{log(2)/D} at dilution rate \code{D}); every cell follows the
+same path in the same direction, and each division puts two newborn
+cells at the origin. Only the order of the cells enters, through
+\code{F}: they must be ordered correctly along the cycle, and the
+origin must be at division. Cell size does not enter. With
+asymmetric division (budding yeast) the age of a point on the path is
+an exponentially weighted mean of the arrival times of mothers and
+daughters, \code{-log(E[exp(-a*tau)])/a} with \code{a=log(2)/T};
+see \link{era_duration} for groups of cells, and the derivations in
+\code{vignette("rcycle_math")} and \code{vignette("phase_time")}.
+}
+\references{
+Kafri R, Levy J, Ginzberg MB, Oh S, Lahav G, Kirschner
+MW (2013). Dynamics extracted from fixed cells reveal feedback
+linking cell growth to cell cycle. Nature 494:480-483.
+\doi{10.1038/nature11897}
+}
 \seealso{
 \link{era_fraction}, the inverse, and \link{phase_time}.
 }

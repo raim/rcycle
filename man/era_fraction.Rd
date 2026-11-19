@@ -17,5 +17,14 @@ the fraction of cells \code{F} between division and
 \code{age}.
 }
 \description{
-Fraction of cells younger than an age (inverse of ERA).
+The fraction of cells between division and \code{age},
+\code{F = 2 - 2^(1-age/T)}, from the age density
+\code{2*a*exp(-a*age)} on \code{[0, T]}, \code{a=log(2)/T}; the
+inverse of \link{era_age}, with the same assumptions.
+}
+\references{
+Kafri R, Levy J, Ginzberg MB, Oh S, Lahav G, Kirschner
+MW (2013). Dynamics extracted from fixed cells reveal feedback
+linking cell growth to cell cycle. Nature 494:480-483.
+\doi{10.1038/nature11897}
 }

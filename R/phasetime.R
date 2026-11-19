@@ -14,6 +14,25 @@
 #' doubling time \code{T}, a cell that has a fraction \code{F} of all
 #' cells between division and itself has the age
 #' \code{T*(1-log2(2-F))} (ergodic rate analysis, Kafri et al. 2013).
+#'
+#' Assumptions: the population is in balanced exponential growth
+#' (asynchronous, with a steady distribution of cells along the cycle,
+#' as in exponential batch growth or a chemostat at steady state), and
+#' \code{T} is the doubling time of the population (in a chemostat,
+#' \code{log(2)/D} at dilution rate \code{D}); every cell follows the
+#' same path in the same direction, and each division puts two newborn
+#' cells at the origin. Only the order of the cells enters, through
+#' \code{F}: they must be ordered correctly along the cycle, and the
+#' origin must be at division. Cell size does not enter. With
+#' asymmetric division (budding yeast) the age of a point on the path is
+#' an exponentially weighted mean of the arrival times of mothers and
+#' daughters, \code{-log(E[exp(-a*tau)])/a} with \code{a=log(2)/T};
+#' see \link{era_duration} for groups of cells, and the derivations in
+#' \code{vignette("rcycle_math")} and \code{vignette("phase_time")}.
+#' @references Kafri R, Levy J, Ginzberg MB, Oh S, Lahav G, Kirschner
+#'     MW (2013). Dynamics extracted from fixed cells reveal feedback
+#'     linking cell growth to cell cycle. Nature 494:480-483.
+#'     \doi{10.1038/nature11897}
 #' @param F fraction of cells between division and the cell, in 0:1.
 #' @param T doubling time of the population; the default 1 gives the
 #'     age as a fraction of the cycle.
@@ -23,6 +42,12 @@
 era_age <- function(F, T=1) T*(1 - log2(2 - F))
 
 #' Fraction of cells younger than an age (inverse of ERA).
+#'
+#' The fraction of cells between division and \code{age},
+#' \code{F = 2 - 2^(1-age/T)}, from the age density
+#' \code{2*a*exp(-a*age)} on \code{[0, T]}, \code{a=log(2)/T}; the
+#' inverse of \link{era_age}, with the same assumptions.
+#' @inherit era_age references
 #' @param age age since division, in units of \code{T}.
 #' @inheritParams era_age
 #' @return the fraction of cells \code{F} between division and
@@ -37,7 +62,8 @@ era_fraction <- function(age, T=1) 2 - 2^(1 - age/T)
 #' \code{f} of all cells before it leaves the phase, stays in the phase
 #' for \code{-T*log2(1-f/(2*share))}. With \code{share=1} (all cells)
 #' this is \link{era_age}; in budding yeast, mothers and daughters
-#' each get \code{share=1/2}.
+#' each get \code{share=1/2}. Assumptions as for \link{era_age}.
+#' @inherit era_age references
 #' @param f fraction of all cells that are in the group and in the
 #'     phase.
 #' @param share the share of the newborn cells that enter the group.
@@ -74,7 +100,10 @@ get_origin <- function(phases, origin, phase, states, window) {
 #' Counts the cells from the origin (division) in the direction of
 #' increasing phase and converts each cell's fraction \code{F} into its
 #' age with \link{era_age}. Run it after \link{revert} and
-#' \link{shift}, which do not update the age.
+#' \link{shift}, which do not update the age. The ages are only as good
+#' as the order of the cells and the origin: see \link{era_age} for the
+#' assumptions.
+#' @inherit era_age references
 #' @inheritParams revert
 #' @inheritParams era_age
 #' @param origin the phase of division: a number, or the name of a

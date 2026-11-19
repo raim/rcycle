@@ -5,7 +5,6 @@
 ## whole point).
 ## https://stats.stackexchange.com/questions/66926/what-are-the-four-axes-on-pca-biplot
 ## https://stats.stackexchange.com/questions/141085/positioning-the-arrows-on-a-pca-biplot
-source("~/programs/rcycle/R/plot.R")
 
 ## TODO: this could become a unit test ensuring that plotPC produces
 ## the same as biplot

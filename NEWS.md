@@ -32,6 +32,14 @@ rcycle can cite a fixed version.
   - `get_rcycle()` help: in the ON phase R relaxes towards `k/gamma` for
     model `"k"`, not `k/mu`.
 * License: MIT.
+* `phase_time` vignette builds from the package alone: 2000 cells of
+  Jackson et al. 2020 in YPD, cohort genes only, as
+  `data(jackson20_ypd)`; the analyses of all 11 media and of
+  Nadal-Ribelles et al. 2025 moved out of the package with their
+  scripts (formerly `inst/scripts/*phasetime*.R`). The vignettes and
+  tests no longer read files from the author's machine.
+* ERA help pages (`era_age`, `era_fraction`, `era_duration`,
+  `phase_time`): assumptions and reference.
 * `get_rvar()`: exact variance (or CV^2) of the periodic orbit over a
   random phase (2026-11-15).
 * Division-cycle phase in time: `division_phase()`, `cohort_states()`,
@@ -41,6 +49,17 @@ rcycle can cite a fixed version.
 * Exact solutions with dilution in both phases (`get_rcycle`,
   `get_rmean`, `get_ramp`, `get_rates`, `get_times`); the earlier closed
   forms are kept as `get_*_nogrowth` (2026-09).
+  **This changes results for a growth rate `mu > 0`.** Before, these
+  functions had no loss at all in the ON phase of the models with
+  phase-switched degradation (`dr`, `k_dr`, `k_dr_k0`). Now dilution
+  `mu` acts in both phases, with `dr` the degradation rate and
+  `gamma = dr + mu` the total loss in the OFF phase. At the
+  conditions of the yeast respiratory oscillation the old means were
+  2-14% higher than those of the `pwmode_*` ODEs, so `get_rmean`,
+  `get_ramp`, `get_rates` and `get_times` give different values for
+  these models when `mu > 0`. The means agree for `mu = 0` or missing,
+  and for model `k`. Code that needs the old values calls
+  `get_*_nogrowth`.
 * PWM transcription models and their analytic solutions (December 2025
   to January 2026); pseudophase of cyclic transcription from
   single-cell snapshots (`get_pseudophase`, 2024-2025).

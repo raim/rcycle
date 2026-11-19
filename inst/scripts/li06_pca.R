@@ -17,17 +17,12 @@ library(rcycle) # this library
 library(segmenTools) # for num2col only
 library(RSpectra) # for eigs_sym
 
-## use latest during development
-source("~/programs/rcycle/R/phases.R")
-source("~/programs/rcycle/R/plot.R")
 
 did <- 'li06'
 data('li06_data')
 ##ddid <- paste0(did,'_data')
 ##li06_data <- get(ddid)
 
-rcycle.datafile <- paste0('~/programs/rcycle/data/',did,'_data.rda')
-load(rcycle.datafile)
 
 pdat <- li06_data$data
 time <- li06_data$time

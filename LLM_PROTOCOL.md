@@ -253,3 +253,130 @@ this file from the git history (all commits with a Claude
 build-ignored. The session attributions of the 2026-09-30 to
 2026-10-30 entries are inferred from the commit messages, not from
 session transcripts.
+
+### 2026-11-19, Claude (Opus 5.5), session "LLM_PROTOCOL.md for genomeBrowser and segmenTools" (~/work/teaching/pwm): corrections to the entries of 2026-09-30, 2026-10-02 and 2026-10-30
+
+Owner's request: "did you also do the comparison ... for rcycle?", then
+"ok" to a dated correction entry. The entries above were checked
+against git (messages, files) and against the session transcripts
+(`~/.claude/projects/*/*.jsonl`): each of the 37 agent commits matches
+the `git commit` command of exactly one session. The earlier entries
+are left as written; this entry corrects them.
+
+* **2026-09-30, "rcycle session: exact PWM functions, docs, package
+  hygiene"** was two sessions, not one:
+  * "pwm model" (`local_563dce80-e193-457e-9871-797e652b010d`, run from
+    ~/work/teaching, Opus 5.5): the exact solutions with dilution in
+    both phases, 1acefb1, a9dd2b9, 03fe985, 7791e4c, 1e6cdba, bb74857,
+    2068073, 5ce6f55. The same session made the matching genomeBrowser
+    commits (4039ca2 to 406f618; entry in genomeBrowser's
+    LLM_PROTOCOL.md).
+  * "rcycle package roxygen docs"
+    (`local_e39201ec-6f47-4e27-bfa1-ec4ffd9de5cf`, run from
+    ~/programs/rcycle, Opus 5.5): the docs and package hygiene,
+    76a0118, a7949d9, 574de44, 4a74003, 0319649, e721549, 198905b,
+    8c130d2, 1920721, 377b30d.
+  * The file lists of the entry are right; 0319649 also changed
+    `get_tau` (`inherits()`), which the entry gives under e721549 only.
+* **2026-10-02, ce4cadb**: session "writing and coordination 3"
+  (`local_b84512c0-c21d-4551-aad6-4e117103738e`, ~/work/teaching/pwm).
+* **2026-10-30, "rcycle session: division-cycle phase in time"**:
+  session "rcycle: phase durations via ergodic rate analysis"
+  (`local_828dc249-006f-43dc-a09a-575337778856`, run from
+  ~/programs/rcycle, Opus 5.5), started by the pwm session "Discuss and
+  refine pseudophase-window figures"
+  (`local_0cb9d1c3-7901-4896-b4f6-da5573742798`).
+  * **Where ERA came from.** Not from the owner's chat: the brief that
+    the starting session (an agent) wrote proposed `phase_time()` with
+    the ERA age `T*(1-log2(2-F))`, and said the owner had added Kafri
+    et al. 2013 to the PDF library for this. The rcycle session checked
+    the formula against Kafri's Box 2, ran a pilot (G1 share rising with
+    doubling time, Spearman +0.75 over 9 media) and asked; the owner
+    chose "1 phase_time (ERA)", with per-cell quality, variability and
+    geometry, in a question card (2026-10-30, 09:28). The pilot's trend
+    was later found to come from misordered media (60d71ca: "the
+    earlier +0.78 came from misordered media").
+  * Not named in the entry: four exported plot functions,
+    `plotPhasePlane`, `plotPhaseOrder`, `plotEra`, `plotAgeStates`
+    (bfb345d, `R/plotphasetime.R`); `cohort_states` (c4adcee); in
+    7111c0e, `project_cells`, `noise_states`, `split_counts`,
+    `group_durations`, `age_profile`, and changes to existing code:
+    `get_pseudophase` stores `log` and `row.means` for projection,
+    `revert` also flips `lambda`; the phase_time vignette itself
+    was created in 7111c0e (the entry gives it under 60d71ca, 0b978b3,
+    bfb345d).
+* **2026-11-15 (both) and 2026-11-18**: sessions and files as stated
+  ("Fig. 4H bound ...": `local_6239b8d1`; "rcycle: math vignette ...":
+  `local_3909ed04`; the protocol: `local_d1cdda14`).
+
+### 2026-11-19, Claude (Opus 5.5), the same session: documentation, and vignettes that build without the owner's files
+
+Owner's requests, after the check above: "fix the rcycle protocol and
+docs"; on the vignette: "we should get rid of this dependency, and
+move useful stuff based on the full jackson data elsewhere, where the
+data lives (or to genomeBrowser), and add slim data (slim enough for
+CRAN or bioconductor) to the package"; on "the closed forms of the
+slides": "such notes should refer to a math vignette".
+
+* Help pages (roxygen, `devtools::document()`): `get_rmean`,
+  `get_rmean_nogrowth` refer to `vignette("rcycle_math")`, Eq. 9,
+  instead of "the slides (`pwm_equ.md`)"; every exported function of
+  `R/models.R` is already derived there. `rcycle_math.Rmd` no longer
+  names `pwm_equ.md` either. `era_age`, `era_fraction`,
+  `era_duration`, `phase_time`: the assumptions of ERA (balanced
+  exponential growth, `T` the population doubling time, one path,
+  two newborn cells at the origin, correct order and origin; size
+  does not enter; asymmetric division) and Kafri et al. 2013 as
+  reference (from tata.bib).
+* NEWS.md: the change of September 2026 is now stated as one: for
+  `mu > 0` the models with phase-switched degradation give different
+  values (the old means were 2-14% above the ODEs at YRO conditions,
+  1acefb1); `get_*_nogrowth` give the old ones.
+* New data `jackson20_ypd` (`R/jackson20_ypd.R`, 0.79 MB): 2000 random
+  cells (seed 1) of Jackson et al. 2020, YPD, counts of the 3162
+  cohort genes only, total counts, cohort lists, growth rate; made by
+  `data-raw/jackson20_ypd.R` (build-ignored) from the owner's extract
+  `~/work/teaching/pwm/scmw/jackson20.rda`.
+* `vignettes/phase_time.Rmd` rewritten on it: the step-by-step figure,
+  the Methods (unchanged text) and the YPD sections, computed in the
+  vignette; its own `phase_time.bib` (Hastie1989, Jackson2020,
+  Kafri2013, Spellman1998, verbatim from tata.bib). The 11-media,
+  growth-cohort and Nadal-Ribelles sections and their scripts
+  (`inst/scripts/jackson20_phasetime.R`, `nadal25_phasetime.R`,
+  `phasetime_utils.R`, removed here) moved to genomeBrowser
+  `data/yeast/phasetime/` (entry there). No tempalloc, pwm or
+  genomeBrowser script sourced them (grep).
+* `vignettes/rcycle.Rmd` and the scripts it runs (`li06_pca.R`,
+  `li06_plot.R`, `simulate_pca.R`): no more `source()` of
+  `~/programs/rcycle/R/*.R` or `/home/raim/...` paths; scripts via
+  `system.file()`, its own `rcycle.bib` (Alter2000, Macosko2015,
+  Schwabe2020). `tests/testthat/test-ramp.R`, `test-rmean.R`: no more
+  `source()` of the owner's `R/models.R` (and an unused `out.path`).
+* DESCRIPTION: RSpectra in Suggests (used by the li06 scripts),
+  devtools no longer (no longer used), `Depends: R (>= 3.5.0)` (the
+  saved data need it). `.Rbuildignore`: `data-raw`,
+  `vignettes/phase_time.html`.
+
+Verified:
+
+* `devtools::test()`: all pass.
+* R CMD build and R CMD check --no-manual (R 4.3.3) of a copy of the
+  tracked and new files only, with `HOME` set to an empty folder so
+  that no `~/` path could be read: all three vignettes build and
+  re-build, tests and examples OK; 0 errors, 0 warnings, 1 NOTE
+  (installed size 8.4 MB: doc 5.2 MB, of which rcycle.html 4.7 MB;
+  data 2.7 MB).
+* The moved report renders from genomeBrowser (output to a scratch
+  folder).
+
+Open:
+
+* For CRAN or Bioconductor the package is still too large: the
+  tarball is 6.9 MB (CRAN's limit is 5 MB), mostly `rcycle.html` (62
+  plots) and `li06_data.rda` (2.0 MB); not changed.
+* `CLAUDE.md`'s "Checking" section still says `phase_time.Rmd` and
+  `rcycle.Rmd` build only on the owner's machine; not edited without
+  the owner's word. `ROADMAP.md` still names the moved scripts by
+  their old paths.
+* The vignette's YPD numbers are from 2000 of 11037 cells and differ
+  from the full-data ones in the moved report.

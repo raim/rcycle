@@ -242,8 +242,10 @@ ok(c(mean = rdiff(cy$mean, .3*2/1.4),
 ## Closed forms without dilution in the ON phase
 
 The functions `get_rmean_nogrowth`, `get_ramp_nogrowth`,
-`get_rates_nogrowth` and `get_times_nogrowth` are the closed forms of the
-earlier slides (`pwm_equ.md`). For the models with phase-switched
+`get_rates_nogrowth` and `get_times_nogrowth` are the closed forms that
+`get_rmean`, `get_ramp`, `get_rates` and `get_times` returned before the
+exact solutions became the default (September 2026, see `NEWS.md`).
+For the models with phase-switched
 degradation they assume **no loss at all in the ON phase**
 ($\ell_\mathrm{on}=0$; $\gamma=\delta+\mu$ acts in the OFF phase only).
 They are exact for $\mu=0$ (or missing, or `NA`), where they agree with

@@ -6,8 +6,6 @@ library(testthat)
 
 #. temp requirements
 library(segmenTools)
-source('/home/raim/programs/rcycle/R/models.R')
-out.path <- '/home/raim/programs/rcycle/vignettes'
 
 ## TODO:
 ## * add and load common parameter set,

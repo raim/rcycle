@@ -2,13 +2,6 @@
 library(rcycle) # this library
 library(segmenTools) # for num2col only
 library(RSpectra) # for eigs_sym
-load.rcycle <- function() {
-    srcs <- list.files(path='~/programs/rcycle/R', pattern='*.R$',
-                       full.names = TRUE)
-    for ( src in srcs )
-        source(src)
-}
-load.rcycle()
 
 ## Compares SVD/PCA on simulated data (sine waves, with noise, just noise)
 

@@ -18,3 +18,6 @@
 ^LLM_PROTOCOL\.md$
 ^CLAUDE\.md$
 ^AGENTS\.md$
+## the script that makes data/jackson20_ypd.rda from the owner's pipeline
+^data-raw$
+^vignettes/phase_time\.html$

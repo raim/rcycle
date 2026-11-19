@@ -187,9 +187,10 @@ pwmode_k_dr_k0 <- function(time, state, parameters, hocf){
 #'
 #' The cycle mean of the pulse width-modulated models without any loss in
 #' the ON phase (\code{gamma = dr + mu} acts in the OFF phase only); exact for
-#' model \code{"k"} and, for all models, for \code{mu = 0}. The closed forms
-#' of the slides (\code{pwm_equ.md}); use \code{\link{get_rmean}} for the
-#' exact mean with dilution in both phases.
+#' model \code{"k"} and, for all models, for \code{mu = 0}. Derived in
+#' \code{vignette("rcycle_math")}, section "Closed forms without dilution
+#' in the ON phase" (Eq. 9); use \code{\link{get_rmean}} for the exact mean
+#' with dilution in both phases.
 #' @inheritParams get_rcycle
 #' @param gamma total loss rate, \code{dr + mu}; if missing, calculated from
 #' \code{dr} and \code{mu}.
@@ -336,8 +337,9 @@ get_rcycle <- function(k, gamma, k0 = 0, dr, mu, phi, tau,
 #' dilution \code{mu} acting in both phases (see
 #' \code{\link{get_rcycle}} for the derivation). For \code{model="k"}
 #' this is \code{phi*k/gamma}. For the models with phase-switched
-#' degradation, \code{\link{get_rmean_nogrowth}} (the closed forms of the
-#' slides) is the exact mean of a model without dilution in the ON phase
+#' degradation, \code{\link{get_rmean_nogrowth}} (the closed forms of
+#' \code{vignette("rcycle_math")}, Eq. 9) is the exact mean of a model
+#' without dilution in the ON phase
 #' (\code{gamma = dr + mu} only in the OFF phase) and is therefore higher; the
 #' two agree for \code{mu = 0} or missing.
 #' @inheritParams get_rcycle

@@ -46,8 +46,9 @@ Periodic steady-state mean abundance of the ODEs \code{pwmode_k},
 dilution \code{mu} acting in both phases (see
 \code{\link{get_rcycle}} for the derivation). For \code{model="k"}
 this is \code{phi*k/gamma}. For the models with phase-switched
-degradation, \code{\link{get_rmean_nogrowth}} (the closed forms of the
-slides) is the exact mean of a model without dilution in the ON phase
+degradation, \code{\link{get_rmean_nogrowth}} (the closed forms of
+\code{vignette("rcycle_math")}, Eq. 9) is the exact mean of a model
+without dilution in the ON phase
 (\code{gamma = dr + mu} only in the OFF phase) and is therefore higher; the
 two agree for \code{mu = 0} or missing.
 }

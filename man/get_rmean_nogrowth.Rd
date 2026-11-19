@@ -45,7 +45,8 @@ numeric vector of cycle means.
 \description{
 The cycle mean of the pulse width-modulated models without any loss in
 the ON phase (\code{gamma = dr + mu} acts in the OFF phase only); exact for
-model \code{"k"} and, for all models, for \code{mu = 0}. The closed forms
-of the slides (\code{pwm_equ.md}); use \code{\link{get_rmean}} for the
-exact mean with dilution in both phases.
+model \code{"k"} and, for all models, for \code{mu = 0}. Derived in
+\code{vignette("rcycle_math")}, section "Closed forms without dilution
+in the ON phase" (Eq. 9); use \code{\link{get_rmean}} for the exact mean
+with dilution in both phases.
 }
