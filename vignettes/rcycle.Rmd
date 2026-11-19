@@ -316,7 +316,18 @@ where standardization is useful for heterogeneous data.
 
 
 
+Five cohorts as sine waves along one cycle, simulated as regular waves
+(equal means, amplitudes and phase shifts; first figures) and with
+random means, amplitudes and phase shifts (last figures), each with
+the processing of `get_pseudophase`: fraction of the total count,
+centering of each cohort (row) and scaling of each cell (column). The
+script `inst/scripts/simulate_pca.R` runs, with its defaults, all
+combinations of random means, amplitudes and phases (8) and of row
+centering and column scaling (4).
+
 ```{r sim, echo=TRUE, include=TRUE, fig.width=10, fig.height=2}
+sim.rows <- c(1, 8)  # regular, and random means, amplitudes and phases
+proc.rows <- 4       # row centering and column scaling
 script_path <- system.file("scripts", "simulate_pca.R", package = "rcycle")
 source(script_path)
 ```
@@ -324,10 +335,19 @@ source(script_path)
 TODO: test whether PCA w/o row norm and/or scaling (i.e. SVD on raw data
 better reflects period, e.g. as radius (li06, machne22pre)
 
-```{r dat, echo=TRUE, include=TRUE, fig.width=9, fig.height=3}
-par(mfcol = c(1, 3))
-script_path <- system.file("scripts", "li06_plot.R", package = "rcycle")
-source(script_path)
+`prcomp` and the eigen decomposition of the correlation matrix agree:
+the first eigenvector equals the first loading vector (up to sign), and
+the eigenvalues are the squared standard deviations of the PCs. More
+comparisons are in `inst/scripts/li06_plot.R`.
+
+```{r dat, echo=TRUE, include=TRUE, fig.width=6, fig.height=3}
+par(mfcol = c(1, 2), mai=c(.5,.5,.1,.1), mgp=c(1.3,.3,0), tcl=-.25)
+## eigen(cor(x)) == prcomp(x, scale=TRUE)
+plot(gev$vectors[,1], gphase$rotation[,1],
+     xlab="eigen(cor(x)), vector 1", ylab="prcomp, loading 1")
+plot(gev$values[1:length(gphase$sdev)], gphase$sdev^2,
+     xlab="eigenvalues", ylab=expression(sdev^2))
+abline(0, 1, col="grey")
 ```
 
 # References

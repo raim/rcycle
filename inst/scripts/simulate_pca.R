@@ -66,8 +66,13 @@ shfts <- (1:NY -1)*shft
 sims <- expand.grid(amp=0:1, phs=0:1, mean=0:1)
 ## data processing options
 proc <- expand.grid(cols=0:1, rows=0:1) #, tt=0:1)
+## the variants to run: all by default; set sim.rows, proc.rows before
+## sourcing for a subset (the rcycle vignette shows sims 1 and 8,
+## processing 4: row-centering and column scaling, as get_pseudophase)
+if ( !exists("sim.rows") ) sim.rows <- seq_len(nrow(sims))
+if ( !exists("proc.rows") ) proc.rows <- seq_len(nrow(proc))
 
-for ( v in 1:nrow(sims)  ) {
+for ( v in sim.rows ) {
 
     ## simulated time series
     mean <- sims[v,"mean"] # randomize mean abundances
@@ -147,7 +152,7 @@ for ( v in 1:nrow(sims)  ) {
     legend("topright", "sample scaling")
 
     ### PCA
-    for ( p in 1:nrow(proc)  ) {
+    for ( p in proc.rows ) {
 
         total <- 1 #proc[p,"total"] # randomize amplitudes
         rows <- proc[p,"rows"] # row-center before scaling

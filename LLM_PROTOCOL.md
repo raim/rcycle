@@ -380,3 +380,31 @@ Open:
   their old paths.
 * The vignette's YPD numbers are from 2000 of 11037 cells and differ
   from the full-data ones in the moved report.
+
+### 2026-11-19, Claude (Opus 5.5), the same session: `rcycle.Rmd` slimmed, the full plot sets to teaching
+
+Owner's request: "we need to clean out the many plots. perhaps we can
+move some to a new rcycle project in teaching", then "Yes, as
+proposed" (keep the basics and the processing of `get_pseudophase`,
+move the rest).
+
+* `inst/scripts/simulate_pca.R`: `sim.rows`, `proc.rows` select the
+  data and processing variants; all by default, as before.
+* `vignettes/rcycle.Rmd`: the simulation for two data variants
+  (regular; random means, amplitudes and phases) with the processing
+  of `get_pseudophase` (row centering, column scaling), with a
+  paragraph saying so; the eight `li06_plot.R` figures replaced by one
+  two-panel figure, eigen vs prcomp loadings and eigenvalues vs PC
+  variances (the rest of `li06_plot.R` repeated the earlier sections or
+  compared further variants). 62 figures and 4.7 MB of HTML down to 13
+  and 0.97 MB.
+* The full sets are rendered by `~/work/teaching/rcycle/pca_explorations.Rmd`
+  (new teaching project with its own ROADMAP.md), which sources the
+  installed package scripts.
+
+Verified: both documents rendered against the changed package
+installed into a scratch library: the vignette with 13 figures, the
+teaching report with all 56 moved ones (8 + 48). R CMD build and
+R CMD check --no-manual of a clean copy with `HOME` set to an empty
+folder: Status OK (no NOTE; the installed-size NOTE is gone), tarball
+4.1 MB.
