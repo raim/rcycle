@@ -13,7 +13,7 @@ get_ramp(
   phi,
   tau,
   relative = TRUE,
-  model = c("k", "dr", "k_dr", "k_dr_k0")
+  model = c("k", "dr", "k_dr", "k_dr_k0", "kb")
 )
 }
 \arguments{
@@ -22,8 +22,10 @@ get_ramp(
 \item{gamma}{total loss rate in the OFF phase, \code{dr + mu}; if missing,
 calculated from \code{dr} and \code{mu}.}
 
-\item{k0}{basal transcription rate in the OFF phase (model
-\code{"k_dr_k0"} only).}
+\item{k0}{basal transcription rate in the OFF phase (models \code{"kb"}
+and \code{"k_dr_k0"}); \code{k} for \code{"dr"}, and 0 for \code{"k"}
+and \code{"k_dr"}, which ignore it (use \code{"kb"} for model
+\code{"k"} with a basal rate).}
 
 \item{dr}{degradation rate; if missing, \code{gamma - mu}.}
 
@@ -39,7 +41,7 @@ phase, and the result equals the closed forms, \code{\link{get_rmean_nogrowth}})
 absolute.}
 
 \item{model}{one of \code{"k"}, \code{"dr"}, \code{"k_dr"},
-\code{"k_dr_k0"}.}
+\code{"k_dr_k0"}, \code{"kb"}.}
 }
 \value{
 numeric vector of amplitudes.

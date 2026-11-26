@@ -12,7 +12,7 @@ get_pmean(
   mu,
   phip,
   phi,
-  r.model = c("k", "dr", "k_dr", "k_dr_k0"),
+  r.model = c("k", "dr", "k_dr", "k_dr_k0", "kb"),
   p.model = c("const", "phi", "on"),
   ...
 )

@@ -35,7 +35,9 @@ pw_fourier(
 
 \item{alpha}{smoothing, by exponentially damping higher harmonics:
 0, no smoothing; up to 0.5, mild; above 0.5, noticeable; above 2, towards
-a sine.}
+a sine. The same as the mean of pulse waves whose phases follow a
+wrapped Cauchy distribution with scale \code{alpha} (radians); see
+\code{\link{pwm_k}}.}
 }
 \value{
 numeric vector of the pulse wave at \code{t}.

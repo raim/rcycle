@@ -12,7 +12,7 @@ get_rcycle(
   mu,
   phi,
   tau,
-  model = c("k", "dr", "k_dr", "k_dr_k0")
+  model = c("k", "dr", "k_dr", "k_dr_k0", "kb")
 )
 }
 \arguments{
@@ -21,8 +21,10 @@ get_rcycle(
 \item{gamma}{total loss rate in the OFF phase, \code{dr + mu}; if missing,
 calculated from \code{dr} and \code{mu}.}
 
-\item{k0}{basal transcription rate in the OFF phase (model
-\code{"k_dr_k0"} only).}
+\item{k0}{basal transcription rate in the OFF phase (models \code{"kb"}
+and \code{"k_dr_k0"}); \code{k} for \code{"dr"}, and 0 for \code{"k"}
+and \code{"k_dr"}, which ignore it (use \code{"kb"} for model
+\code{"k"} with a basal rate).}
 
 \item{dr}{degradation rate; if missing, \code{gamma - mu}.}
 
@@ -35,7 +37,7 @@ phase, and the result equals the closed forms, \code{\link{get_rmean_nogrowth}})
 \item{tau}{period.}
 
 \item{model}{one of \code{"k"}, \code{"dr"}, \code{"k_dr"},
-\code{"k_dr_k0"}.}
+\code{"k_dr_k0"}, \code{"kb"}.}
 }
 \value{
 data frame with columns \code{R0} (start of the ON phase),
@@ -43,22 +45,26 @@ data frame with columns \code{R0} (start of the ON phase),
 }
 \description{
 Start and end of the ON phase, minimum, maximum and cycle mean of the
-periodic steady state of the ODEs \code{pwmode_k}, \code{pwmode_dr},
-\code{pwmode_k_dr} and \code{pwmode_k_dr_k0}, with dilution \code{mu}
-acting in both phases. Within each phase \code{R} relaxes monotonically
-(in the ON phase towards \code{k/mu}, or \code{k/gamma} for model
-\code{"k"}; in the OFF phase towards \code{k0/gamma}, with \code{k0 = k}
+periodic steady state of the ODEs \code{pwmode_k}, \code{pwmode_kb},
+\code{pwmode_dr}, \code{pwmode_k_dr} and \code{pwmode_k_dr_k0}, with
+dilution \code{mu} acting in both phases. Within each phase \code{R}
+relaxes monotonically (in the ON phase towards \code{k/mu}, or
+\code{k/gamma} for models \code{"k"} and \code{"kb"}; in the OFF
+phase towards \code{k0/gamma}, with \code{k0 = k}
 for \code{"dr"} and \code{k0 = 0} for \code{"k"} and \code{"k_dr"}), so
 the extremes lie at the phase boundaries, \code{R0} and \code{R1}.
 For the models with phase-switched degradation, \code{R} rises
 during the ON phase if \code{k/mu > k0/gamma} (the normal regime) and falls
 otherwise (the reversed regime, only possible for \code{"k_dr_k0"} with a
-high basal rate); \code{R0} is then the maximum.
+high basal rate); \code{R0} is then the maximum. Model \code{"kb"} has
+the same loss rate in both phases, so \code{R - k0/gamma} follows model
+\code{"k"} with ON rate \code{k - k0}; it is reversed if \code{k0 > k}.
 }
 \details{
 Derivation: ON phase (duration \code{a = phi*tau}),
-\code{dR/dt = k - lon*R}, with \code{lon = mu} (\code{lon = gamma} for model
-\code{"k"}); OFF phase (\code{b = (1-phi)*tau}), \code{dR/dt = k0 - gamma*R},
+\code{dR/dt = k - lon*R}, with \code{lon = mu} (\code{lon = gamma} for
+models \code{"k"} and \code{"kb"}); OFF phase (\code{b = (1-phi)*tau}),
+\code{dR/dt = k0 - gamma*R},
 with \code{k0 = k} for \code{"dr"}, \code{k0 = 0} for \code{"k"} and
 \code{"k_dr"}. With \code{eA = exp(-lon*a)}, \code{eB = exp(-gamma*b)},
 \code{iA = (1-eA)/lon}, \code{iB = (1-eB)/gamma}:

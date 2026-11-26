@@ -13,7 +13,7 @@ get_rvar(
   phi,
   tau,
   relative = TRUE,
-  model = c("k", "dr", "k_dr", "k_dr_k0")
+  model = c("k", "dr", "k_dr", "k_dr_k0", "kb")
 )
 }
 \arguments{
@@ -23,8 +23,10 @@ not depend on its scale (with \code{k0} given relative to it).}
 \item{gamma}{total loss rate in the OFF phase, \code{dr + mu}; if missing,
 calculated from \code{dr} and \code{mu}.}
 
-\item{k0}{basal transcription rate in the OFF phase (model
-\code{"k_dr_k0"} only).}
+\item{k0}{basal transcription rate in the OFF phase (models \code{"kb"}
+and \code{"k_dr_k0"}); \code{k} for \code{"dr"}, and 0 for \code{"k"}
+and \code{"k_dr"}, which ignore it (use \code{"kb"} for model
+\code{"k"} with a basal rate).}
 
 \item{dr}{degradation rate; if missing, \code{gamma - mu}.}
 
@@ -40,7 +42,7 @@ phase, and the result equals the closed forms, \code{\link{get_rmean_nogrowth}})
 otherwise the variance.}
 
 \item{model}{one of \code{"k"}, \code{"dr"}, \code{"k_dr"},
-\code{"k_dr_k0"}.}
+\code{"k_dr_k0"}, \code{"kb"}.}
 }
 \value{
 numeric vector of (relative) variances.
@@ -56,8 +58,9 @@ of the tempalloc manuscript (M21.1) is its random-switch counterpart.
 \details{
 The orbit consists of two exponential segments, each
 \code{dR/dt = q - l*R} from a start value \code{r0} for a time \code{T}:
-ON (\code{q = k}, \code{l} = \code{gamma} for model \code{"k"} and
-\code{mu} otherwise, \code{r0 = R0}, \code{T = phi*tau}) and OFF
+ON (\code{q = k}, \code{l} = \code{gamma} for models \code{"k"} and
+\code{"kb"} and \code{mu} otherwise, \code{r0 = R0},
+\code{T = phi*tau}) and OFF
 (\code{q = k0}, \code{l = gamma = dr + mu}, \code{r0 = R1},
 \code{T = (1-phi)*tau}), with \code{R0}, \code{R1} from
 \code{\link{get_rcycle}}. With \code{c = q/l}, \code{d = r0 - c},
@@ -69,8 +72,8 @@ ON (\code{q = k}, \code{l} = \code{gamma} for model \code{"k"} and
 \code{(int R^2)/tau - mean^2}. For model \code{"k"} and small
 \code{gamma*tau} the relative variance approaches the sawtooth
 limit \code{(1-phi)^2 (gamma*tau)^2/12}. Constant loss with basal
-transcription is model \code{"k_dr_k0"} with \code{dr = 0} and
-\code{mu = gamma}.
+transcription is model \code{"kb"} (the same as \code{"k_dr_k0"}
+with \code{dr = 0} and \code{mu = gamma}).
 
 Added 2026-11-15 (Claude, for pwm snapshot_bound_plan.md); checked against
 numerical integration of the orbit (relative error below 1e-8).

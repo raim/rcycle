@@ -131,3 +131,67 @@ test_that("get_rates is vectorised and returns NA without a solution", {
     r <- get_rates(model = "k_dr", a = 100, R = 1, phi = 0.3, tau = 4, mu = 0.1)
     expect_true(is.na(r$dr))
 })
+
+## k0 = 0 is the edge of q = k0/k >= 0 in the normal regime: a root on it,
+## or between it and the next grid point (small k0), had no finite
+## neighbour on the grid and gave NA. q < 0 is now searched too, and a
+## trough below the one without a basal rate gives a negative k0, as the
+## closed form does without growth (2026-11-23, pwm plan KM)
+test_that("get_rates kb, k_dr_k0 find k0 = 0, small and negative k0", {
+    for ( mod in c("kb", "k_dr_k0") )
+    for ( p in list(c(tau = 2.3, mu = 0.125), c(tau = 7.5, mu = 0.0475),
+                    c(tau = 1, mu = 0.05)) )
+        for ( q in c(-0.01, -1e-3, 0, 1e-4, 1e-3, 0.01, 0.1) )
+            for ( n in c(200, 1000) ) {
+        cy <- get_rcycle(k = 1, k0 = q, dr = 1, mu = p[["mu"]], phi = 0.4,
+                         tau = p[["tau"]], model = mod)
+        if ( cy$Rmin <= 0 ) next  # kb, 7.5 h, k0/k = -0.01: trough below 0
+        x <- list(model = mod, a = (cy$Rmax - cy$Rmin)/cy$mean,
+                  R = cy$mean, Rmin = cy$Rmin, phi = 0.4, tau = p[["tau"]],
+                  mu = p[["mu"]], lower = 1e-6, upper = 1e4, n = n)
+        lab <- paste(mod, "tau", p[["tau"]], "q", q, "n", n)
+        ## a warning exactly for k0 < 0 (not for rounding around k0 = 0)
+        w <- NULL
+        r <- withCallingHandlers(do.call(get_rates, x), warning = function(e) {
+            w <<- conditionMessage(e); invokeRestart("muffleWarning") })
+        expect_equal(!is.null(w), q < 0, label = paste(lab, "warning"))
+        ## k0.negative = FALSE: NA exactly there, no warning
+        r2 <- expect_silent(do.call(get_rates, c(x, k0.negative = FALSE)))
+        expect_equal(is.na(c(r2$k, r2$dr, r2$k0)), rep(q < 0, 3),
+                     label = paste(lab, "k0.negative = FALSE"))
+        expect_equal(r$k, 1, tolerance = 1e-6, label = paste(lab, "k"))
+        expect_equal(r$dr, 1, tolerance = 1e-6, label = paste(lab, "dr"))
+        expect_equal(r$k0, q, tolerance = 1e-6, scale = 1,
+                     label = paste(lab, "k0"))
+    }
+    ## a trough 2% of the amplitude below the orbit without a basal rate:
+    ## a negative k0 that reproduces the data
+    for ( mod in c("kb", "k_dr_k0") ) {
+        cy <- get_rcycle(k = 1, k0 = 0, dr = 1, mu = 0.125, phi = 0.3,
+                         tau = 2.3, model = mod)
+        A <- cy$Rmax - cy$Rmin
+        r <- expect_warning(get_rates(model = mod, a = A/cy$mean, R = cy$mean,
+                       Rmin = cy$Rmin - 0.02*A, phi = 0.3, tau = 2.3,
+                       mu = 0.125, lower = 1e-6, upper = 1e4), "k0 < 0")
+        expect_true(r$k0 < 0, label = mod)
+        cf <- get_rcycle(k = r$k, k0 = r$k0, dr = r$dr, mu = 0.125,
+                         phi = 0.3, tau = 2.3, model = mod)
+        expect_equal(c(cf$mean, cf$Rmin, cf$Rmax - cf$Rmin),
+                     c(cy$mean, cy$Rmin - 0.02*A, A), tolerance = 1e-8,
+                     label = mod)
+    }
+    ## k_dr_k0 at mu -> 0: the closed form's negative k0
+    cy <- get_rcycle(k = 1, k0 = 0, dr = 1, mu = 0, phi = 0.3, tau = 2.3,
+                     model = "k_dr_k0")
+    A <- cy$Rmax - cy$Rmin
+    x <- list(model = "k_dr_k0", a = A/cy$mean, R = cy$mean,
+              Rmin = cy$Rmin - 0.02*A, phi = 0.3, tau = 2.3)
+    r1 <- expect_warning(do.call(get_rates, c(x, mu = 1e-9, lower = 1e-6,
+                                              upper = 1e4)), "k0 < 0")
+    r0 <- expect_warning(do.call(get_rates, c(x, mu = 0)), "k0 < 0")
+    ## the switch without growth too
+    expect_true(is.na(do.call(get_rates, c(x, mu = 0,
+                                           k0.negative = FALSE))$k0))
+    expect_equal(r1$k0, r0$k0, tolerance = 1e-6)
+    expect_equal(r1$dr, r0$dr, tolerance = 1e-6)
+})

@@ -32,7 +32,9 @@ pwm_simple <-  function(time, tau, phi, theta = 0) {
 #' @param start.on shift time by half a pulse, to start with the ON phase.
 #' @param alpha smoothing, by exponentially damping higher harmonics:
 #' 0, no smoothing; up to 0.5, mild; above 0.5, noticeable; above 2, towards
-#' a sine.
+#' a sine. The same as the mean of pulse waves whose phases follow a
+#' wrapped Cauchy distribution with scale \code{alpha} (radians); see
+#' \code{\link{pwm_k}}.
 #' @return numeric vector of the pulse wave at \code{t}.
 #' @examples
 #' \dontrun{
@@ -120,7 +122,7 @@ pw_sawtooth <- function(t=0, k=1, tau, thoc=.5, alpha=0, shift=0,
 #' @param time time point.
 #' @param state named state vector, \code{c(R = ...)}.
 #' @param parameters named parameter vector: \code{k}, \code{dr}, \code{mu};
-#' and \code{k0} for \code{pwmode_k_dr_k0}.
+#' and \code{k0} for \code{pwmode_kb} and \code{pwmode_k_dr_k0}.
 #' @param hocf function of time returning the pulse state \code{kappa}, 0 or
 #' 1 (\emph{not} scaled by \code{k}).
 #' @return list with the derivative \code{dR}, as required by
@@ -179,6 +181,23 @@ pwmode_k_dr_k0 <- function(time, state, parameters, hocf){
     })
 }
 
+#' ODE of pulse width-modulated transcription with basal transcription
+#' and constant degradation.
+#'
+#' \code{dR/dt = kappa*k + (1-kappa)*k0 - (dr + mu)*R}: model \code{"k"}
+#' with a basal rate \code{k0} in the OFF phase (model \code{"kb"}; the
+#' time-share model of the tempalloc manuscript, Appendix M5.1, M12.4). The
+#' same as \code{pwmode_k_dr_k0} with \code{dr = 0} and \code{mu = dr + mu}.
+#' @inheritParams pwmode_k
+#' @export
+pwmode_kb <- function(time, state, parameters, hocf){
+    kappa <- hocf(time)
+    with(as.list(c(state, parameters)), {
+        dR = kappa*k + (1-kappa)*k0 - (dr+mu)*R
+        return(list(c(dR)))
+    })
+}
+
 
 ### ANALYTIC
 
@@ -195,6 +214,9 @@ pwmode_k_dr_k0 <- function(time, state, parameters, hocf){
 #' @param gamma total loss rate, \code{dr + mu}; if missing, calculated from
 #' \code{dr} and \code{mu}.
 #' @param mu growth rate, used only to calculate a missing \code{gamma}.
+#' @param k0 basal transcription rate in the OFF phase (model
+#' \code{"k_dr_k0"} only; model \code{"kb"} is exact in
+#' \code{\link{get_rmean}}).
 #' @param model one of \code{"k"}, \code{"dr"}, \code{"k_dr"},
 #' \code{"k_dr_k0"} (or \code{"k_dr_k0_coth"}); the first is used.
 #' @param use.coth evaluate the OFF-phase term via \code{coth}, otherwise via
@@ -249,21 +271,25 @@ get_rmean_nogrowth <- function(k, gamma, k0, dr, mu, phi, tau,
 #' Exact periodic steady state of the pulse width-modulated ODE models.
 #'
 #' Start and end of the ON phase, minimum, maximum and cycle mean of the
-#' periodic steady state of the ODEs \code{pwmode_k}, \code{pwmode_dr},
-#' \code{pwmode_k_dr} and \code{pwmode_k_dr_k0}, with dilution \code{mu}
-#' acting in both phases. Within each phase \code{R} relaxes monotonically
-#' (in the ON phase towards \code{k/mu}, or \code{k/gamma} for model
-#' \code{"k"}; in the OFF phase towards \code{k0/gamma}, with \code{k0 = k}
+#' periodic steady state of the ODEs \code{pwmode_k}, \code{pwmode_kb},
+#' \code{pwmode_dr}, \code{pwmode_k_dr} and \code{pwmode_k_dr_k0}, with
+#' dilution \code{mu} acting in both phases. Within each phase \code{R}
+#' relaxes monotonically (in the ON phase towards \code{k/mu}, or
+#' \code{k/gamma} for models \code{"k"} and \code{"kb"}; in the OFF
+#' phase towards \code{k0/gamma}, with \code{k0 = k}
 #' for \code{"dr"} and \code{k0 = 0} for \code{"k"} and \code{"k_dr"}), so
 #' the extremes lie at the phase boundaries, \code{R0} and \code{R1}.
 #' For the models with phase-switched degradation, \code{R} rises
 #' during the ON phase if \code{k/mu > k0/gamma} (the normal regime) and falls
 #' otherwise (the reversed regime, only possible for \code{"k_dr_k0"} with a
-#' high basal rate); \code{R0} is then the maximum.
+#' high basal rate); \code{R0} is then the maximum. Model \code{"kb"} has
+#' the same loss rate in both phases, so \code{R - k0/gamma} follows model
+#' \code{"k"} with ON rate \code{k - k0}; it is reversed if \code{k0 > k}.
 #'
 #' Derivation: ON phase (duration \code{a = phi*tau}),
-#' \code{dR/dt = k - lon*R}, with \code{lon = mu} (\code{lon = gamma} for model
-#' \code{"k"}); OFF phase (\code{b = (1-phi)*tau}), \code{dR/dt = k0 - gamma*R},
+#' \code{dR/dt = k - lon*R}, with \code{lon = mu} (\code{lon = gamma} for
+#' models \code{"k"} and \code{"kb"}); OFF phase (\code{b = (1-phi)*tau}),
+#' \code{dR/dt = k0 - gamma*R},
 #' with \code{k0 = k} for \code{"dr"}, \code{k0 = 0} for \code{"k"} and
 #' \code{"k_dr"}. With \code{eA = exp(-lon*a)}, \code{eB = exp(-gamma*b)},
 #' \code{iA = (1-eA)/lon}, \code{iB = (1-eB)/gamma}:
@@ -274,8 +300,10 @@ get_rmean_nogrowth <- function(k, gamma, k0, dr, mu, phi, tau,
 #' @param k transcription rate in the ON phase.
 #' @param gamma total loss rate in the OFF phase, \code{dr + mu}; if missing,
 #' calculated from \code{dr} and \code{mu}.
-#' @param k0 basal transcription rate in the OFF phase (model
-#' \code{"k_dr_k0"} only).
+#' @param k0 basal transcription rate in the OFF phase (models \code{"kb"}
+#' and \code{"k_dr_k0"}); \code{k} for \code{"dr"}, and 0 for \code{"k"}
+#' and \code{"k_dr"}, which ignore it (use \code{"kb"} for model
+#' \code{"k"} with a basal rate).
 #' @param dr degradation rate; if missing, \code{gamma - mu}.
 #' @param mu growth rate (dilution, both phases); if missing or \code{NA}, 0
 #' (no growth: \code{gamma} or \code{dr} is then the total loss rate in the OFF
@@ -283,14 +311,14 @@ get_rmean_nogrowth <- function(k, gamma, k0, dr, mu, phi, tau,
 #' @param phi duty cycle, the fraction of the period in the ON phase.
 #' @param tau period.
 #' @param model one of \code{"k"}, \code{"dr"}, \code{"k_dr"},
-#' \code{"k_dr_k0"}.
+#' \code{"k_dr_k0"}, \code{"kb"}.
 #' @return data frame with columns \code{R0} (start of the ON phase),
 #' \code{R1} (end of the ON phase), \code{Rmin}, \code{Rmax}, \code{mean}.
 #' @seealso \code{\link{get_rmean}}, \code{\link{get_ramp}},
 #' \code{\link{get_rates}}
 #'@export
 get_rcycle <- function(k, gamma, k0 = 0, dr, mu, phi, tau,
-                             model = c('k', 'dr', 'k_dr', 'k_dr_k0')) {
+                             model = c('k', 'dr', 'k_dr', 'k_dr_k0', 'kb')) {
 
     model <- match.arg(model)
     if ( missing(mu) ) mu <- 0
@@ -306,7 +334,7 @@ get_rcycle <- function(k, gamma, k0 = 0, dr, mu, phi, tau,
 ## internal: get_rcycle without argument handling and data frame, for the
 ## root finding in get_rates and get_times (called thousands of times per gene)
 .pwm_cycle <- function(k, k0, gamma, mu, phi, tau, model) {
-    lon <- if ( model == 'k' ) gamma else mu   # loss rate in the ON phase
+    lon <- if ( model %in% c('k', 'kb') ) gamma else mu  # ON-phase loss
     if ( model == 'dr' ) k0 <- k
     if ( model %in% c('k', 'k_dr') ) k0 <- 0
 
@@ -346,7 +374,7 @@ get_rcycle <- function(k, gamma, k0 = 0, dr, mu, phi, tau,
 #' @return numeric vector of cycle means.
 #'@export
 get_rmean <- function(k, gamma, k0 = 0, dr, mu, phi, tau,
-                            model = c('k', 'dr', 'k_dr', 'k_dr_k0')) {
+                            model = c('k', 'dr', 'k_dr', 'k_dr_k0', 'kb')) {
 
     model <- match.arg(model)
     if ( missing(mu) ) mu <- 0
@@ -378,7 +406,7 @@ get_rmean <- function(k, gamma, k0 = 0, dr, mu, phi, tau,
 #'@export
 get_ramp <- function(k = 1, gamma, k0 = 0, dr, mu, phi, tau,
                            relative = TRUE,
-                           model = c('k', 'dr', 'k_dr', 'k_dr_k0')) {
+                           model = c('k', 'dr', 'k_dr', 'k_dr_k0', 'kb')) {
 
     model <- match.arg(model)
     if ( missing(mu) ) mu <- 0
@@ -403,8 +431,9 @@ get_ramp <- function(k = 1, gamma, k0 = 0, dr, mu, phi, tau,
 #'
 #' The orbit consists of two exponential segments, each
 #' \code{dR/dt = q - l*R} from a start value \code{r0} for a time \code{T}:
-#' ON (\code{q = k}, \code{l} = \code{gamma} for model \code{"k"} and
-#' \code{mu} otherwise, \code{r0 = R0}, \code{T = phi*tau}) and OFF
+#' ON (\code{q = k}, \code{l} = \code{gamma} for models \code{"k"} and
+#' \code{"kb"} and \code{mu} otherwise, \code{r0 = R0},
+#' \code{T = phi*tau}) and OFF
 #' (\code{q = k0}, \code{l = gamma = dr + mu}, \code{r0 = R1},
 #' \code{T = (1-phi)*tau}), with \code{R0}, \code{R1} from
 #' \code{\link{get_rcycle}}. With \code{c = q/l}, \code{d = r0 - c},
@@ -416,8 +445,8 @@ get_ramp <- function(k = 1, gamma, k0 = 0, dr, mu, phi, tau,
 #' \code{(int R^2)/tau - mean^2}. For model \code{"k"} and small
 #' \code{gamma*tau} the relative variance approaches the sawtooth
 #' limit \code{(1-phi)^2 (gamma*tau)^2/12}. Constant loss with basal
-#' transcription is model \code{"k_dr_k0"} with \code{dr = 0} and
-#' \code{mu = gamma}.
+#' transcription is model \code{"kb"} (the same as \code{"k_dr_k0"}
+#' with \code{dr = 0} and \code{mu = gamma}).
 #'
 #' Added 2026-11-15 (Claude, for pwm snapshot_bound_plan.md); checked against
 #' numerical integration of the orbit (relative error below 1e-8).
@@ -431,7 +460,7 @@ get_ramp <- function(k = 1, gamma, k0 = 0, dr, mu, phi, tau,
 #'@export
 get_rvar <- function(k = 1, gamma, k0 = 0, dr, mu, phi, tau,
                      relative = TRUE,
-                     model = c('k', 'dr', 'k_dr', 'k_dr_k0')) {
+                     model = c('k', 'dr', 'k_dr', 'k_dr_k0', 'kb')) {
 
     model <- match.arg(model)
     if ( missing(mu) ) mu <- 0
@@ -446,7 +475,7 @@ get_rvar <- function(k = 1, gamma, k0 = 0, dr, mu, phi, tau,
     phi <- rec(phi); tau <- rec(tau)
     k0 <- rec(if ( model == 'dr' ) k else
               if ( model %in% c('k', 'k_dr') ) 0 else k0)
-    lon <- if ( model == 'k' ) gamma else mu   # loss rate in the ON phase
+    lon <- if ( model %in% c('k', 'kb') ) gamma else mu  # ON-phase loss
     ## integrals of R and R^2 over one segment dR/dt = q - l*R, R(0) = r0
     seg <- function(r0, q, l, T) {
         x <- l*T
@@ -472,10 +501,11 @@ get_rvar <- function(k = 1, gamma, k0 = 0, dr, mu, phi, tau,
 #' Exact rates of the pulse width-modulated ODE models from abundance data.
 #'
 #' Recovers the transcription rate \code{k}, the degradation rate \code{dr}
-#' and, for model \code{"k_dr_k0"}, the basal rate \code{k0}, from the mean
-#' abundance \code{R}, the relative amplitude \code{a} (or the absolute
-#' amplitude \code{A}) and, for \code{"k_dr_k0"}, the minimum \code{Rmin} (or
-#' maximum \code{Rmax}), given the duty cycle, the period and the growth rate
+#' and, for models \code{"kb"} and \code{"k_dr_k0"}, the basal rate
+#' \code{k0}, from the mean abundance \code{R}, the relative amplitude
+#' \code{a} (or the absolute amplitude \code{A}) and, for \code{"kb"} and
+#' \code{"k_dr_k0"}, the minimum \code{Rmin} (or maximum \code{Rmax}),
+#' given the duty cycle, the period and the growth rate
 #' \code{mu}, with dilution in both phases (see \code{\link{get_rcycle}}).
 #' Without growth (\code{mu} missing, \code{NA} or 0 for all inputs), the
 #' closed forms, \code{\link{get_rates_nogrowth}}, are exact and are used;
@@ -483,6 +513,8 @@ get_rvar <- function(k = 1, gamma, k0 = 0, dr, mu, phi, tau,
 #' any dilution), and \code{lower}, \code{upper} default to its range for
 #' \code{gamma*tau}. Model \code{"k"} is exact in
 #' \code{\link{get_rates_nogrowth}} for any \code{mu} and is passed on to it.
+#' Model \code{"kb"} has no closed form there and always uses the exact
+#' orbit; without growth its \code{dr} is the total loss rate.
 #'
 #' The relative quantities \code{a} and \code{Rmin/R} do not depend on the
 #' scale of \code{k}: \code{dr} (and \code{q = k0/k}) are found from them by
@@ -493,35 +525,54 @@ get_rvar <- function(k = 1, gamma, k0 = 0, dr, mu, phi, tau,
 #' \code{q > gamma/mu}), but not across them, so the regime must be chosen;
 #' for each \code{dr}, \code{q} is matched to \code{Rmin/R}, and \code{dr} to
 #' \code{a} (checked numerically to have a single root over typical YRO
-#' conditions).
+#' conditions). For \code{"kb"} the regimes are \code{q < 1} (normal) and
+#' \code{q > 1}; its loss rate is the same in both phases, so
+#' \code{(R - Rmin)/(Rmax - Rmin)} depends on \code{gamma*tau} and
+#' \code{phi} only, and \code{dr} is fixed by \code{a} and \code{Rmin/R}
+#' together (\code{vignette("rcycle_math")}). In the normal regime of
+#' both, data with a deeper trough than the model reaches without a basal
+#' rate (\code{q = 0}) give a negative \code{k0}, as in
+#' \code{\link{get_rates_nogrowth}}, instead of \code{NA}: there
+#' \code{q < 0} follows directly from \code{Rmin/R}, since the trough and
+#' the mean are linear in \code{q}. A negative \code{k0} lies outside the
+#' model and marks such data: \code{get_rates} warns when it returns any
+#' (\code{k0 < -sqrt(.Machine$double.eps)*k}, so that rounding around an
+#' exact \code{k0 = 0} does not count), and \code{k0.negative = FALSE}
+#' returns \code{NA} for \code{k}, \code{dr} and \code{k0} there instead.
+#' Both apply with and without growth.
 #' @param model one of \code{"k"}, \code{"dr"}, \code{"k_dr"},
-#' \code{"k_dr_k0"}.
+#' \code{"k_dr_k0"}, \code{"kb"}.
 #' @param a relative amplitude, \code{(Rmax - Rmin)/R}.
 #' @param A absolute amplitude, used if \code{a} is missing.
 #' @param R mean abundance.
-#' @param Rmin minimal abundance (model \code{"k_dr_k0"}).
+#' @param Rmin minimal abundance (models \code{"kb"} and \code{"k_dr_k0"}).
 #' @param Rmax maximal abundance, used if \code{Rmin} is missing.
 #' @param phi duty cycle.
 #' @param tau period.
 #' @param mu growth rate; if missing, \code{NA} or 0, no growth (see above);
 #' an element that is \code{NA} counts as 0.
-#' @param regime for \code{"k_dr_k0"}: \code{"normal"} (R rises during the ON
-#' phase) or \code{"reversed"}.
+#' @param regime for \code{"kb"} and \code{"k_dr_k0"}: \code{"normal"} (R
+#' rises during the ON phase) or \code{"reversed"}.
 #' @param lower,upper range of \code{dr} searched (without growth: of
 #' \code{gamma*tau}, as in \code{\link{get_rates_nogrowth}}, default 1e-6 and 20).
 #' @param n number of grid points on a log scale used to bracket the roots.
+#' @param k0.negative for \code{"kb"} and \code{"k_dr_k0"}: return a
+#' negative \code{k0} (default, with a warning) or \code{NA} (see
+#' Details).
 #' @param verb verbosity.
 #' @param ... passed to \code{\link{get_rates_nogrowth}} (model \code{"k"}
 #' or no growth).
 #' @return data frame with columns \code{k}, \code{dr} and, for
-#' \code{"k_dr_k0"}, \code{k0}; \code{NA} where no solution exists.
+#' \code{"kb"} and \code{"k_dr_k0"}, \code{k0}, which can be negative
+#' (see Details and \code{k0.negative}); \code{NA} where no solution
+#' exists.
 #'@export
-get_rates <- function(model = c('k', 'dr', 'k_dr', 'k_dr_k0'),
+get_rates <- function(model = c('k', 'dr', 'k_dr', 'k_dr_k0', 'kb'),
                             a = NA, A = NA, R = NA, Rmin = NA, Rmax = NA,
                             phi, tau, mu,
                             regime = c('normal', 'reversed'),
                             lower = 1e-4, upper = 1e3, n = 200,
-                            verb = 0, ...) {
+                            k0.negative = TRUE, verb = 0, ...) {
 
     ## NOTE: model is not matched against the choices here, so that the
     ## variants of the closed forms (e.g. 'k_dr_coth', 'k_dr_k0_coth') can be
@@ -531,26 +582,28 @@ get_rates <- function(model = c('k', 'dr', 'k_dr', 'k_dr_k0'),
     if ( all(is.na(a)) ) a <- A/R
     if ( missing(mu) ) mu <- NA
     nogrowth <- all(is.na(mu) | mu == 0)
-    if ( model == 'k' | nogrowth ) {
+    if ( model == 'k' | (nogrowth & model != 'kb') ) {
         args <- list(model = model, a = a, R = R, Rmin = Rmin, Rmax = Rmax,
                      phi = phi, tau = tau, mu = mu, verb = verb, ...)
         if ( !missing(lower) ) args$lower <- lower
         if ( !missing(upper) ) args$upper <- upper
-        return(do.call(get_rates_nogrowth, args))
+        return(.k0_negative(do.call(get_rates_nogrowth, args),
+                            k0.negative))
     }
     ## model k (exact in the closed form for any mu) and all models without
     ## growth were passed on above; what is left with growth are the models
     ## with phase-switched degradation. Other names (the _coth variants of the
     ## closed forms) exist only without growth.
-    if ( !model %in% c('dr', 'k_dr', 'k_dr_k0') )
+    if ( !model %in% c('dr', 'k_dr', 'k_dr_k0', 'kb') )
         stop("model '", model, "' is only available without growth, see get_rates_nogrowth")
     mu[is.na(mu)] <- 0
 
     m <- Rmin/R
-    if ( model == 'k_dr_k0' ) m <- ifelse(is.na(m), Rmax/R - a, m)
+    if ( model %in% c('kb', 'k_dr_k0') ) m <- ifelse(is.na(m), Rmax/R - a, m)
 
     one <- function(a, R, m, phi, tau, mu) {
-        na <- if ( model == 'k_dr_k0' ) c(k = NA, dr = NA, k0 = NA) else c(k = NA, dr = NA)
+        na <- if ( model %in% c('kb', 'k_dr_k0') ) c(k = NA, dr = NA, k0 = NA)
+              else c(k = NA, dr = NA)
         if ( any(!is.finite(c(a, R, phi, tau, mu))) ) return(na)
         cyc <- function(dr, q) .pwm_cycle(k = 1, k0 = if ( model == 'dr' ) 1 else q,
                                           gamma = dr + mu, mu = mu, phi = phi, tau = tau,
@@ -558,17 +611,27 @@ get_rates <- function(model = c('k', 'dr', 'k_dr', 'k_dr_k0'),
         ## k0/k matching Rmin/R for a given dr, in the chosen regime
         qfit <- function(dr) {
             if ( !is.finite(m) ) return(NA)
-            qb <- if ( mu > 0 ) (dr + mu)/mu else Inf        # regime boundary
+            qb <- if ( model == 'kb' ) 1 else         # regime boundary
+                  if ( mu > 0 ) (dr + mu)/mu else Inf
             rng <- if ( regime == 'normal' ) c(0, min(qb*(1 - 1e-9), 1e8))
                    else c(qb*(1 + 1e-9), qb*1e6)
             if ( !all(is.finite(rng)) ) return(NA)
             h <- function(q) { cy <- cyc(dr, q); cy$Rmin/cy$mean - m }
             hr <- c(h(rng[1]), h(rng[2]))
+            ## normal regime, the trough without a basal rate (q = 0) above
+            ## Rmin/R: q < 0. The trough, R0, and the mean are linear in q,
+            ## so q follows directly (R0 = m*mean > 0 there)
+            if ( regime == 'normal' && is.finite(hr[1]) && hr[1] > 0 ) {
+                c0 <- cyc(dr, 0); c1 <- cyc(dr, 1)
+                q <- (m*c0$mean - c0$R0)/
+                    (c1$R0 - c0$R0 - m*(c1$mean - c0$mean))
+                return(if ( m > 0 && is.finite(q) ) q else NA)
+            }
             if ( any(!is.finite(hr)) || sign(hr[1]) == sign(hr[2]) ) return(NA)
             stats::uniroot(h, rng, tol = 1e-12)$root
         }
         f <- function(dr) {
-            q <- if ( model == 'k_dr_k0' ) qfit(dr) else 0
+            q <- if ( model %in% c('kb', 'k_dr_k0') ) qfit(dr) else 0
             if ( is.na(q) ) return(NA)
             cy <- cyc(dr, q)
             (cy$Rmax - cy$Rmin)/cy$mean - a
@@ -584,13 +647,28 @@ get_rates <- function(model = c('k', 'dr', 'k_dr', 'k_dr_k0'),
             cat(paste('get_rates:', length(ok), 'roots for dr, taking the largest\n'))
         j <- max(ok)
         dr <- stats::uniroot(f, grid[c(j, j + 1)], tol = 1e-12)$root
-        q <- if ( model == 'k_dr_k0' ) qfit(dr) else 0
+        q <- if ( model %in% c('kb', 'k_dr_k0') ) qfit(dr) else 0
         k <- R/cyc(dr, q)$mean
-        if ( model == 'k_dr_k0' ) c(k = k, dr = dr, k0 = q*k) else c(k = k, dr = dr)
+        if ( model %in% c('kb', 'k_dr_k0') ) c(k = k, dr = dr, k0 = q*k)
+        else c(k = k, dr = dr)
     }
     res <- do.call(rbind, Map(one, a = a, R = R, m = m, phi = phi, tau = tau, mu = mu))
     res <- as.data.frame(res)
     rownames(res) <- NULL
+    .k0_negative(res, k0.negative)
+}
+
+## get_rates: a negative k0 (beyond rounding around k0 = 0) is returned
+## with a warning, or set to NA with k and dr (keep = FALSE)
+.k0_negative <- function(res, keep = TRUE) {
+    if ( is.null(res$k0) ) return(res)
+    neg <- which(res$k0 < -sqrt(.Machine$double.eps)*abs(res$k))
+    if ( length(neg) == 0 ) return(res)
+    if ( keep )
+        warning(length(neg), " of ", sum(is.finite(res$k0)),
+                " solutions have k0 < 0, outside the model;",
+                " k0.negative = FALSE returns NA instead", call. = FALSE)
+    else res[neg, c("k", "dr", "k0")] <- NA
     res
 }
 
@@ -754,7 +832,7 @@ get_rna <- function() {
 #' @return numeric vector of mean protein abundances.
 #' @export
 get_pmean <- function(R, rho, l, dp, mu, phip, phi,
-                      r.model = c('k', 'dr', 'k_dr', 'k_dr_k0'),
+                      r.model = c('k', 'dr', 'k_dr', 'k_dr_k0', 'kb'),
                       p.model = c('const', 'phi', 'on'), ...)  { # P(mu)
 
     if ( length(r.model)>1 ) r.model <- r.model[1]
@@ -784,14 +862,14 @@ get_pmean <- function(R, rho, l, dp, mu, phip, phi,
 ## internal: <kappa*R>, the integral of the periodic orbit over the ON phase
 ## divided by the period (Eq. 3 of the rcycle_math vignette), for get_pmean
 .pwm_on_mean <- function(k, gamma, k0 = 0, dr, mu, phi, tau,
-                         model = c('k', 'dr', 'k_dr', 'k_dr_k0')) {
+                         model = c('k', 'dr', 'k_dr', 'k_dr_k0', 'kb')) {
     model <- match.arg(model)
     if ( missing(mu) ) mu <- 0
     mu[is.na(mu)] <- 0
     if ( missing(gamma) ) gamma <- dr + mu
     cy <- get_rcycle(k = k, gamma = gamma, k0 = k0, mu = mu, phi = phi,
                      tau = tau, model = model)
-    lon <- if ( model == 'k' ) gamma else mu   # loss rate in the ON phase
+    lon <- if ( model %in% c('k', 'kb') ) gamma else mu  # ON-phase loss
     a <- phi*tau
     x <- lon*a
     small <- abs(x) < 1e-8
@@ -822,18 +900,21 @@ get_pmean <- function(R, rho, l, dp, mu, phip, phi,
 #' \code{k/mu} for \code{"k_dr_k0"}), and the amplitude then carries no
 #' information about \code{tau}.
 #'
-#' For \code{"k_dr_k0"}, \code{k0} is used if given; otherwise \code{Rmin} is
-#' used instead: for given \code{phi} and \code{tau} the mean is linear in
+#' For \code{"kb"} and \code{"k_dr_k0"}, \code{k0} is used if given;
+#' otherwise \code{Rmin} is used instead: for given \code{phi} and
+#' \code{tau} the mean is linear in
 #' \code{k0}, \code{k0 = (R - R(k0=0))/R(k=0, k0=1)}, and \code{phi} is then
-#' found from \code{Rmin}.
+#' found from \code{Rmin}. Model \code{"kb"} always uses the exact orbit.
 #' @param model one of \code{"k"}, \code{"dr"}, \code{"k_dr"},
-#' \code{"k_dr_k0"}.
+#' \code{"k_dr_k0"}, \code{"kb"}.
 #' @param a relative amplitude, \code{(Rmax - Rmin)/R}.
 #' @param A absolute amplitude, used if \code{a} is missing.
 #' @param R mean abundance, in the units of \code{k}.
-#' @param Rmin minimal abundance (model \code{"k_dr_k0"} without \code{k0}).
+#' @param Rmin minimal abundance (models \code{"kb"} and \code{"k_dr_k0"}
+#' without \code{k0}).
 #' @param k transcription rate.
-#' @param k0 basal transcription rate (model \code{"k_dr_k0"}).
+#' @param k0 basal transcription rate (models \code{"kb"} and
+#' \code{"k_dr_k0"}).
 #' @param dr degradation rate.
 #' @param mu growth rate; if missing, \code{NA} or 0, no growth (see above);
 #' an element that is \code{NA} counts as 0.
@@ -848,7 +929,7 @@ get_pmean <- function(R, rho, l, dp, mu, phip, phi,
 #' @return data frame with columns \code{phi} and \code{tau}; \code{NA} where
 #' no solution exists.
 #'@export
-get_times <- function(model = c('k', 'dr', 'k_dr', 'k_dr_k0'),
+get_times <- function(model = c('k', 'dr', 'k_dr', 'k_dr_k0', 'kb'),
                       a = NA, A = NA, R = NA, Rmin = NA,
                       k = NA, k0 = NA, dr = NA, mu = NA, gamma = NA,
                       lower = 1e-3, upper = 100, n = 200, verb = 0, ...) {
@@ -859,7 +940,7 @@ get_times <- function(model = c('k', 'dr', 'k_dr', 'k_dr_k0'),
     nogrowth <- all(is.na(mu) | mu == 0)
     mu0 <- ifelse(is.na(mu), 0, mu)
     if ( all(is.na(dr)) ) dr <- gamma - mu0
-    if ( model == 'k' | nogrowth ) {
+    if ( model == 'k' | (nogrowth & model != 'kb') ) {
         args <- list(model = model, a = a, R = R, Rmin = Rmin, k = k,
                      gamma = dr + mu0, k0 = k0, verb = verb, ...)
         if ( !missing(lower) ) args$lower <- lower
@@ -868,13 +949,13 @@ get_times <- function(model = c('k', 'dr', 'k_dr', 'k_dr_k0'),
     }
     ## model k (exact in the closed form for any mu) and all models without
     ## growth were passed on above; other names exist only without growth
-    if ( !model %in% c('dr', 'k_dr', 'k_dr_k0') )
+    if ( !model %in% c('dr', 'k_dr', 'k_dr_k0', 'kb') )
         stop("model '", model, "' is only available without growth, see get_times_nogrowth")
 
     one <- function(a, R, Rmin, k, k0, dr, mu) {
         na <- c(phi = NA, tau = NA)
         if ( any(!is.finite(c(a, R, k, dr, mu))) ) return(na)
-        usek0 <- model != 'k_dr_k0' || is.finite(k0)
+        usek0 <- !model %in% c('kb', 'k_dr_k0') || is.finite(k0)
         if ( !usek0 && !is.finite(Rmin) ) return(na)
         cyc <- function(phi, tau, k, k0) .pwm_cycle(k = k, k0 = if ( model == 'dr' ) k else
                                                        if ( model == 'k_dr' ) 0 else k0,
@@ -1462,7 +1543,9 @@ root_k_dr_k0_coth <- function(x, a, phi, R, Rmin) {
 
 #' PWM of transcription, analytic solution.
 #'
-#' Analytic solution of the pulse-wave ODE for transcript abundance,
+#' Analytic solution of the pulse-wave ODE for transcript abundance
+#' (models \code{"k"} and, with \code{k0}, \code{"kb"}; optionally
+#' averaged over a spread of cell phases, \code{alpha}),
 #' optionally extended to proteins via numeric integration.
 #'
 #' @param t Numeric vector of time points.
@@ -1474,10 +1557,24 @@ root_k_dr_k0_coth <- function(x, a, phi, R, Rmin) {
 #' @param phi Duty cycle (fraction of period ON, between 0 and 1).
 #' @param tau Oscillation period.
 #' @param k0 basal transcription rate in the OFF phase (default 0), as in
-#' \code{\link{pwmode_k_dr_k0}}: \code{dR/dt = kappa*k + (1-kappa)*k0 -
+#' \code{\link{pwmode_kb}}: \code{dR/dt = kappa*k + (1-kappa)*k0 -
 #' gamma*R}, mean \code{(phi*k + (1-phi)*k0)/gamma}. Until 2026-11-15
 #' \code{k0} was added in both phases (ON rate \code{k + k0}).
-#' @param alpha Fourier damping factor (default 0).
+#' @param alpha spread of the cells' phases (default 0: all cells in
+#' phase). The n-th harmonic is damped by \code{exp(-alpha*n)}, which is
+#' the mean over cells whose phases follow a wrapped Cauchy distribution
+#' with scale \code{alpha} (radians; mean resultant length
+#' \code{exp(-alpha)}, circular standard deviation \code{sqrt(2*alpha)},
+#' i.e. \code{sqrt(2*alpha)/(2*pi)} of the period). A wrapped normal
+#' spread with standard deviation \code{sigma} (a fraction of the period;
+#' tempalloc Appendix M13.3) has the same circular standard deviation at
+#' \code{alpha = 2*pi^2*sigma^2}, but fewer cells far out of phase. Exact
+#' for models \code{"k"} and \code{"kb"}, whose \code{R} is a linear,
+#' time-invariant filter of the switch; for the models with phase-switched
+#' degradation the cells' orbits, not the switch, would have to be
+#' averaged. The transient from \code{R0} is damped as well, so the
+#' spread applies to the periodic state (\code{t >> 1/gamma}); see
+#' \code{vignette("rcycle_math")}, "A spread of cell phases".
 #' @param theta Phase shift in radians (default 0).
 #' @param N Number of Fourier terms to use (default 500).
 #' @param P0 protein abundance at time \code{t[1]} (!).

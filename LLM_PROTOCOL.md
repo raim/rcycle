@@ -408,3 +408,234 @@ teaching report with all 56 moved ones (8 + 48). R CMD build and
 R CMD check --no-manual of a clean copy with `HOME` set to an empty
 folder: Status OK (no NOTE; the installed-size NOTE is gone), tarball
 4.1 MB.
+
+### 2026-11-22, Claude (Opus 5.5), pwm session (`~/work/teaching/pwm`, tempalloc revision): model `kb` and `alpha` as a phase spread
+
+Owner's request, after an evaluation of rcycle's models for the pwm
+example-gene simulations: "Draft them" (basal transcription for model
+`k`; `pwm_k`'s `alpha` documented as a spread of cell phases).
+
+* Drafted in a scratch clone and handed over as a patch
+  (`~/work/teaching/rcycle/draft_kb_alpha_20261122.patch`), applied on
+  the owner's word; this entry is part of the patch.
+* `R/models.R`: new `pwmode_kb`; model `"kb"` (the README's TODO) in
+  `get_rcycle`/`.pwm_cycle` (ON-phase loss `gamma`, as for `"k"`),
+  `get_rmean`, `get_ramp`, `get_rvar`, `.pwm_on_mean`/`get_pmean`,
+  `get_rates` (exact orbit always, regime boundary `q = 1`) and
+  `get_times`. Documentation of `alpha` in `pwm_k` and `pw_fourier`;
+  `k0` documentation of `get_rcycle` (ignored by `k` and `k_dr`) and of
+  the `*_nogrowth` closed forms (their own `@param k0`). `man/`,
+  `NAMESPACE` by `devtools::document()`.
+* `vignettes/rcycle_math.Rmd`: `kb` in Eq. 1 and the model table, Eq. 1b
+  (`k0/gamma` plus model `k` with ON rate `k - k0`) with a check chunk;
+  the `kb` inversion, with a check that
+  `(R - Rmin)/(Rmax - Rmin)` runs monotonically in `gamma*tau` from 1/2
+  to `phi` (so `dr` is unique) and a round trip; new section "A spread
+  of cell phases" (Eq. 13b) with a quadrature check; the manuscript
+  table (`kb`; `alpha` against Appendix M13.3).
+* Callers checked before the change (rule 4): tempalloc `R/`, teaching
+  `pwm/`, genomeBrowser `data/`, ChemostatData `src/`. No call passes
+  `model = "kb"`; calls with model `"k"` pass `k0` = 0 or `NA`
+  (`clusterTranscriptomes_simulations.R`, `d6_slopes.R`); constant loss
+  with basal is called as `k_dr_k0` with `dr = 0` (`snapshot_bound_lib.R`),
+  which is unchanged. Nothing existing returns a different value.
+* A warning for a nonzero `k0` with models `k` and `k_dr` was drafted and
+  dropped: the package's own tests pass one parameter set, `k0`
+  included, to all models in loops (141 warnings in 7 test files).
+
+Verified: `devtools::test()` 76 tests, 661 expectations, 0 failures,
+0 warnings (new: `test-kb.R`, `kb` against `deSolve` integration of
+`pwmode_kb`, against `k_dr_k0` with `dr = 0`, inversion round trips with
+and without growth and in the reversed regime; `test-phase-spread.R`,
+`pwm_k(alpha)` against a 2000-point quadrature over wrapped-Cauchy
+phase shifts, relative difference below 1e-8, for `alpha` 0.2, 0.6, 1.5
+and `k0` 0, 0.5). `rcycle_math.Rmd` rendered against the draft
+(`pkgload::load_all`), all `ok()` checks passing. Not run: R CMD check.
+Open: a phase spread for the models with phase-switched degradation
+(average the cells' orbits, not the switch) and a wrapped normal
+`sigma` beside `alpha`.
+
+### 2026-11-22, Claude (Opus 5.5), pwm kinetic-models session (`~/work/teaching/pwm`, plan KM): `get_rorbit`
+
+Owner's request (pwm `kinetic_models_plan.md`, analysis 1; owner: "Run
+1 + 2 (fits)"): one rcycle function giving the periodic orbit of every
+model at arbitrary times, with an optional spread of cell phases, to fit
+YRO transcript series gene by gene with measured decay.
+
+* New file `R/orbit.R`: `get_rorbit()` (exported; `man/get_rorbit.Rd`
+  and `NAMESPACE` by `devtools::document()`). Without a spread it
+  evaluates the two exponential segments of `.pwm_cycle`; with one, the
+  closed-form Fourier coefficients of the orbit (by integration by parts,
+  exact for any loss including `mu = 0`) times `exp(-alpha*n)` or
+  `exp(-2*pi^2*sigma^2*n^2)`. `theta` is the ON start in radians, as
+  `pwm_simple`. Model `"kb"` is passed to `.pwm_cycle` as `"k_dr_k0"` with
+  `mu = gamma`, so it does not need the draft patch
+  (`~/work/teaching/rcycle/draft_kb_alpha_20261122.patch`, not applied as
+  of this entry) and still works after it.
+* Kept apart from the draft patch on purpose: a new file, a new test
+  file, the vignette section placed before "Phases from single-cell
+  snapshots". `git apply --check` of the patch passes after these
+  changes. If the patch is applied, its NEWS heading "rcycle (development
+  version)" and this one should be merged, and its section "A spread of
+  cell phases" (Eq. 13b, `pwm_k`'s `alpha` for `k` and `kb`) can point to
+  this one for the other models.
+* `vignettes/rcycle_math.Rmd`: new section "Cells out of step: the orbit
+  with a spread of phases" (Eq. 17-19, the identity with `pwm_k` for `k`
+  and `kb`, why it fails for switched loss, the limit without kinetics =
+  tempalloc Appendix M13.3), one check chunk and one figure (five models,
+  synchronous and smoothed; dashed the orbit driven by the smoothed
+  switch). `NEWS.md` entry.
+* No existing function changed; no caller affected.
+
+Verified: `tests/testthat/test-orbit-spread.R` (T1-T5 of the pwm plan):
+deSolve one phase at a time, max relative error 3e-12; quadrature over
+wrapped-normal and wrapped-Cauchy phases (4000 points), below 1e-6
+(4e-8 at rho_1 = 0.5); `pwm_k(alpha)` for `k` and `kb`, 4e-13; the mean
+kept by any spread; the limit without kinetics 0.04 at gamma*tau = 100
+and 0.004 at 1000. `devtools::test()`: all files pass. `rcycle_math.Rmd`
+rendered with `pkgload::load_all` (all `ok()` checks pass). Not run:
+R CMD check. Not committed (owner commits).
+
+### 2026-11-23, Claude (Opus 5.5), pwm kinetic-models session (`~/work/teaching/pwm`, plan KM): `get_rates` returns a negative `k0`
+
+Owner's request: after the `k0 = 0` fix was drafted
+(`~/work/teaching/rcycle/draft_k0zero_20261123_on_kb.patch`, which left
+data that need `k0 < 0` at `NA`) and the question "Should get_rates return a
+negative k0 there, as the no-growth path does?", the owner answered "Yes,
+draft that".
+
+* Drafted in a scratch clone and handed over as a patch
+  (`~/work/teaching/rcycle/draft_k0neg_20261123_on_kb.patch`, for the
+  tree with `draft_kb_alpha_20261122_on_rorbit.patch` applied), applied
+  on the owner's word; this entry is part of the patch. Model `kb` has
+  the same edge and gets the same change. It **replaces** the `k0 = 0`
+  patch and is not to be applied with it: with `q < 0` allowed,
+  `f` is finite on both sides of the edge of `q >= 0`, and the boundary
+  that patch added to the grid is not needed.
+* The `NA` this also fixes: `get_rates(model = "k_dr_k0")` with growth,
+  and `get_rates(model = "kb")`, gave `NA` for exact data with `k0 = 0`,
+  and often for a small `k0`. For each `dr`, `qfit` matched `q = k0/k` to
+  `Rmin/R` within `[0, gamma/mu)` (`kb`: `[0, 1)`);
+  below the `dr` where `q = 0` gives `Rmin/R` no such `q` fits and `f`
+  was `NA`, so a root on that edge (`k0 = 0`) or between it and the next
+  grid point (200 points, `dr` steps of 12% for `lower = 1e-6`,
+  `upper = 1e4`) had no finite neighbour and no sign change was seen.
+* `R/models.R`, `get_rates`, `qfit`: in the normal regime, where `Rmin/R`
+  at `q = 0` lies above the data's (`m`), `q < 0` is solved directly. The
+  trough `R0` and the mean are linear in `q`, so from the orbits at
+  `q = 0` and 1, `q = (m*mean(0) - R0(0))/(R0(1) - R0(0) - m*(mean(1) -
+  mean(0)))`, the one root of the monotone `Rmin/R - m`, with
+  `R0 = m*mean > 0` there; `NA` if `m <= 0`. Where `q = 0` lies at or
+  below the data's `Rmin/R`, the root search over `q >= 0` is unchanged.
+  A first draft searched `[qz, 0]` (`qz` where the trough reaches 0) by
+  `uniroot`, with the same results (within 1e-10 for `k_dr_k0`, 2e-9
+  for `kb`, and 1e-4 in `kb`'s saturated orbits below), but at about
+  twice the time per gene. Help of `get_rates` (details, value);
+  `man/get_rates.Rd` by `devtools::document()`. `NEWS.md` entry.
+* Behaviour: data with a deeper trough than the model reaches without a
+  basal rate get a negative `k0` that reproduces them, instead of `NA`,
+  as `get_rates_nogrowth` does for `k_dr_k0` (`get_basal`); `k0 = 0` and
+  small `k0` are found; exact data with `k0 = 0` give `|k0| < 5e-12`,
+  of either sign. Values found before are unchanged, exactly. Still `NA`:
+  data with `Rmin <= 0` (the closed form returns a value there), and data
+  that no `dr` and `k0` reproduce (most of the orbits whose trough was
+  lowered by 5% of the amplitude; the closed form gives `NA` in the same
+  rows).
+* For the owner: a negative `k0` is not small, and it comes with a lower
+  `dr`. A `k0 = 0` orbit (`dr` 1, `tau` 2.3, `mu` 0.125, `phi` 0.4) whose
+  trough is lowered by 2% of the amplitude gives `k0/k = -0.16` and
+  `dr = 0.68`; without growth, `k0/k` from -0.10 to -0.43 over eight
+  such orbits (the closed form's values). With noise, about half of the
+  genes without a basal rate fall on that side; they now give a negative
+  `k0` and a lower `dr` where they gave `NA`.
+* Cost: 1.2-1.4 times the time of the unpatched package per gene (96
+  exact orbits, `k0/k` 0 to 0.3: 3.2-3.7 s against 2.6 s), from two more
+  orbits per grid point below the edge.
+* Callers checked (rule 4): `get_rates` is called by
+  `genomeBrowser/data/yeast/clusterTranscriptomes_simulations.R` (all
+  four models with the data set's `mu`, so `k_dr_k0` takes the exact
+  path). Its stored `k_dr_k0` rates would gain genes on a rerun, some
+  with a negative `k0`; `get_times` takes them (checked: `phi` and `tau`
+  come back exactly for `k0/k` down to -0.17), the consensus `k0` (row
+  means, `na.rm`) then mixes signs, and its log-scale plot drops values
+  at or below 0. Model `kb` is new with the `kb` patch and has no
+  callers yet. `get_rates` is also called in teaching
+  `pwm/d6_rates_mu.R` (exact `k_dr_k0`; rerun with this patch on
+  2026-11-24, `d6/d6_rates_mu_k0neg*`: models `k`, `dr` and `k_dr`, and
+  every `k_dr_k0` value found before, unchanged exactly; 1683 more of
+  28416 gene and data set pairs solved, 12596 -> 14279, 1614 of them
+  with `k0 < 0`, median `k0/k` -0.34, down to -3.4, and a much lower
+  `dr`, median 0.35/h against 1.82/h for HOC and 0.55/h against 5.5/h
+  for LOC; each reproduces its data within 1e-12) and
+  `pwm/kinetic_models_minmax_check.R` (23 of 52 rows change: the
+  `k0 = 0` rows are solved; in parts 2 and 4 the `NA` shares fall from
+  0.08-0.54 to 0-0.31, and the medians move: with noise at 2.3 h and 10
+  samples `dr` 1.37 -> 1.00 of the truth and `k0/k` 0.34 -> 0.14, with
+  sparse samples `dr` down by up to 0.26, e.g. 0.95 -> 0.75; recorded in
+  plan KM, `kinetic_models/minmax_check_k0neg.csv`). No call in
+  tempalloc or elsewhere under `~/work` and `~/programs`.
+
+Verified: new test in `tests/testthat/test-rates-growth.R`, for `kb` and
+`k_dr_k0` (exact orbits for three `tau`, `mu`; `k0/k` -0.01 to 0.1,
+leaving out `kb` at 7.5 h with -0.01, whose trough is below 0; 200 and
+1000 grid points; a trough 2% of the amplitude below a `k0 = 0` orbit
+gives a negative `k0` that reproduces the data; for `k_dr_k0` at `mu ->
+0` the closed form's `k0` and `dr`); it fails on the unpatched package.
+1152 exact orbits (`phi` 0.2-0.8, `tau` 1-20, `mu` 0.05-0.3, `dr` 0.1-5,
+`k0/k` -0.05 to 1; 1022 with a positive trough): `NA` before all 302
+with `k0 < 0`, all 144 with `k0 = 0`, 104 at 0.001, 63 at 0.01, 7 at
+0.1, 0 at 1; after none, largest error 2e-8; where the unpatched package
+found a value, the patched one gives the same value exactly, and where
+the `k0 = 0` patch found one, within 1e-11. The same orbits with `Rmin`
+lowered by 5% of the amplitude (712 with a positive trough): solved 55
+before, 177 after (120 with `k0 < 0`), each reproducing the data's `a`
+and `Rmin/R` within 1e-12. Against the closed form at `mu = 1e-9` (40
+orbits with a positive trough, lowered by 2% and 10% of the amplitude):
+`k0`, `dr` and `k` agree within 1e-8 where both solve, and both give
+`NA` in the same 21. `kb`, the 800 exact orbits with `k0/k < 1` and
+`gamma*tau < 100`: `NA` before all 272 with `k0 < 0`, and 132, 99, 47
+and 0 of 132 at `k0/k` 0, 0.001, 0.01 and 0.1; after none, largest error
+2e-7; values found before unchanged exactly. At `gamma*tau` 101-106 (`dr
+= 5`, `tau = 20`) `kb`'s orbit saturates in both phases and `dr` is
+hardly identifiable: of 48 exact orbits 20 are wrong before and after,
+by the same values, and 4 are `NA` after, 10 before. With the trough
+lowered by 5% of the amplitude (612 orbits with a positive trough,
+outside saturation): solved 275 before, 318 after (43 with `k0 < 0`),
+each reproducing the data within 1e-12. `k_dr_k0` gives the same values
+on this tree as on the one without `kb`, exactly. `devtools::test()`:
+all files pass. Not run: R CMD check. Not committed (owner commits).
+
+### 2026-11-26, Claude (Opus 5.5), pwm kinetic-models session (`~/work/teaching/pwm`, plan KM): drafts applied; `k0.negative` switch and warning
+
+Owner's request: "please add the new function and implement the
+patches", and for negative `k0` "add both a switch and a warning".
+
+* `get_rorbit()` (entry of 2026-11-22) is part of this change set.
+* Applied, in this order, on top of it:
+  `~/work/teaching/rcycle/draft_kb_alpha_20261122_on_rorbit.patch`
+  (model `kb`, `alpha` as a phase spread; entry of 2026-11-22) and
+  `draft_k0neg_20261123_on_kb.patch` (negative `k0`; entry of
+  2026-11-23). The `k0 = 0` patches are superseded and not applied.
+* `R/models.R`: `get_rates(k0.negative = TRUE)` and the helper
+  `.k0_negative()`, applied on both the growth and the no-growth path.
+  Default: negative `k0` returned with one warning per call ("n of m
+  solutions have k0 < 0, outside the model"); `FALSE`: `k`, `dr`, `k0`
+  set to `NA` there. Threshold `k0 < -sqrt(.Machine$double.eps)*k`, so
+  rounding around an exact `k0 = 0` counts as 0. No value changes.
+  `man/get_rates.Rd` by `devtools::document()`; NEWS.
+* Callers (rule 4): `get_rates` is called with `kb`/`k_dr_k0` by
+  genomeBrowser `clusterTranscriptomes_simulations.R` and by pwm
+  `d6_rates_mu.R`, `kinetic_models_shape.R`, `chin12_limits_stored.R`
+  (`kinetic_models_minmax_check.R` suppresses warnings). With the
+  default they get the negative `k0` that the 2026-11-23 patch already
+  returns, plus a warning; none relied on `NA` for these genes except
+  by dropping them. Not rerun here.
+
+Verified: `tests/testthat/test-rates-growth.R` now checks, for `kb` and
+`k_dr_k0` on the exact orbits with `k0/k` -0.01 to 0.1 (three `tau`,
+`mu`; 200 and 1000 grid points), that the warning comes exactly for
+`k0 < 0` (not for `k0 = 0`), and that `k0.negative = FALSE` is silent
+and gives `NA` exactly there; the 2% trough and the `mu -> 0` cases
+expect the warning; the switch also without growth. `devtools::test()`
+(1266 pass, 0 warnings) and `rcycle_math.Rmd` (renders, all checks pass). Not run: R CMD check. Not
+committed (owner commits).

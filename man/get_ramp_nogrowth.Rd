@@ -37,7 +37,8 @@ absolute.}
 \item{k}{transcription rate in the ON phase.}
 
 \item{k0}{basal transcription rate in the OFF phase (model
-\code{"k_dr_k0"} only).}
+\code{"k_dr_k0"} only; model \code{"kb"} is exact in
+\code{\link{get_rmean}}).}
 
 \item{force.relative}{calculate the relative amplitude directly, also if
 \code{k} is given.}

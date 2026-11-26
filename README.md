@@ -31,7 +31,8 @@ TODO:
     - it currently works for prcomp package: keep it that way!
     -
 * PWM MODEL: keep here or move to separate package?
-* PWM MODEL `kb` (from ~/work/teaching/pwm/ROADMAP.md, 2026-10-02): pulsed
+* DONE 2026-11-22 (NEWS: development version; LLM_PROTOCOL.md). PWM MODEL
+  `kb` (from ~/work/teaching/pwm/ROADMAP.md, 2026-10-02): pulsed
   transcription with basal transcription in the OFF phase and constant
   degradation, `dR/dt = kappa*k + (1-kappa)*k0 - (dr+mu)*R`. Introduced by
   Claude in the D6 analyses (2026-09-30); so far only its closed-form mean,

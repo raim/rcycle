@@ -1,3 +1,60 @@
+# rcycle (development version)
+
+* New `get_rorbit()`: the periodic orbit of all models (`k`, `kb`, `dr`,
+  `k_dr`, `k_dr_k0`) at any time, for cells in step or as the mean over
+  a spread of cell phases (wrapped normal `sigma`, a fraction of the
+  period, or wrapped Cauchy `alpha`, radians). The orbit's Fourier
+  coefficients are closed-form (two exponential segments), and the spread
+  multiplies them by the phases' characteristic function. For `k` and
+  `kb` it equals `pwm_k(alpha)`; for the models with switched degradation
+  it averages the cells' orbits, not the switch. `kb` is computed as
+  `k_dr_k0` with `dr = 0` and growth rate `gamma`. Vignette `rcycle_math`,
+  new section "Cells out of step" (Eq. 17-19). Tests:
+  `test-orbit-spread.R` (deSolve, quadrature over phases, `pwm_k`, the
+  mean, the limit without kinetics). No existing function changes.
+* New model `kb`: pulsed transcription with a basal rate `k0` in the OFF
+  phase and constant degradation, `dR/dt = kappa*k + (1-kappa)*k0 -
+  (dr+mu)*R` (the README's TODO; the tempalloc time-share model, Appendix
+  M5.1, M12.4). New ODE `pwmode_kb`; `"kb"` in `get_rcycle`, `get_rmean`,
+  `get_ramp`, `get_rvar`, `get_rates`, `get_times` and `get_pmean`.
+  `get_rates` and `get_times` always use the exact orbit for it (it has no
+  closed form among the `*_nogrowth` functions); its regimes are `k0 < k`
+  (normal) and `k0 > k`. It was computed before as `k_dr_k0` with
+  `dr = 0` and `mu = gamma`, which still works and gives the same numbers.
+  Tests: `test-kb.R`.
+* `pwm_k(alpha)` (and the internal `pw_fourier`) documented as a spread of
+  cell phases: damping the n-th harmonic by `exp(-alpha*n)` is the mean
+  over cells whose phases follow a wrapped Cauchy distribution with scale
+  `alpha` (radians), exact for models `k` and `kb`; same circular standard
+  deviation as a wrapped normal of SD `sigma` (fraction of the period) at
+  `alpha = 2*pi^2*sigma^2`. Vignette `rcycle_math`, new section "A spread
+  of cell phases". Test: `test-phase-spread.R`.
+* The help of `get_rcycle` says that models `k` and `k_dr` ignore `k0`.
+  No results change.
+
+* `get_rates()`, models `kb` and `k_dr_k0` (with growth): data whose
+  trough lies below what the model reaches without a basal rate now give
+  a negative `k0`, as `get_rates_nogrowth()` does for `k_dr_k0`, instead
+  of `NA`. In the normal regime a `q = k0/k` below 0 follows directly
+  from `Rmin/R`, since the trough and the mean are linear in it. This
+  also fixes `k0 = 0`, and often a small `k0`, which gave `NA`: their
+  root lay on or next to the edge of `q >= 0`, where the grid that
+  brackets the roots had no finite neighbour. Of 1022 exact orbits of
+  `k_dr_k0` with `k0/k` from -0.05 to 1, none is `NA` now; before, all
+  302 with `k0 < 0`, all 144 with `k0 = 0`, and 104 of 144 at
+  `k0/k = 0.001`, 63 at 0.01 and 7 at 0.1. Of 800 orbits of `kb`
+  (`k0/k < 1`, `gamma*tau < 100`) none; before, all 272 with `k0 < 0`,
+  and 132, 99 and 47 of 132 at 0, 0.001 and 0.01. Values found before
+  are unchanged. Test in `test-rates-growth.R`.
+
+* `get_rates()`: new argument `k0.negative` (models `kb`, `k_dr_k0`,
+  with and without growth). By default a negative `k0` is returned with a
+  warning that counts them; `k0.negative = FALSE` returns `NA` for `k`,
+  `dr` and `k0` there instead. Rounding around an exact `k0 = 0`
+  (`k0 > -sqrt(.Machine$double.eps)*k`) neither warns nor becomes `NA`.
+  Values do not change. Callers that loop over many genes see one warning
+  per call.
+
 # rcycle 0.1.0
 
 First tagged release, to be archived on Zenodo so that work using

@@ -38,7 +38,7 @@ pwm_k(
 \item{mu}{Growth/dilution rate, required if gamma is missing.}
 
 \item{k0}{basal transcription rate in the OFF phase (default 0), as in
-\code{\link{pwmode_k_dr_k0}}: \code{dR/dt = kappa*k + (1-kappa)*k0 -
+\code{\link{pwmode_kb}}: \code{dR/dt = kappa*k + (1-kappa)*k0 -
 gamma*R}, mean \code{(phi*k + (1-phi)*k0)/gamma}. Until 2026-11-15
 \code{k0} was added in both phases (ON rate \code{k + k0}).}
 
@@ -46,7 +46,21 @@ gamma*R}, mean \code{(phi*k + (1-phi)*k0)/gamma}. Until 2026-11-15
 
 \item{tau}{Oscillation period.}
 
-\item{alpha}{Fourier damping factor (default 0).}
+\item{alpha}{spread of the cells' phases (default 0: all cells in
+phase). The n-th harmonic is damped by \code{exp(-alpha*n)}, which is
+the mean over cells whose phases follow a wrapped Cauchy distribution
+with scale \code{alpha} (radians; mean resultant length
+\code{exp(-alpha)}, circular standard deviation \code{sqrt(2*alpha)},
+i.e. \code{sqrt(2*alpha)/(2*pi)} of the period). A wrapped normal
+spread with standard deviation \code{sigma} (a fraction of the period;
+tempalloc Appendix M13.3) has the same circular standard deviation at
+\code{alpha = 2*pi^2*sigma^2}, but fewer cells far out of phase. Exact
+for models \code{"k"} and \code{"kb"}, whose \code{R} is a linear,
+time-invariant filter of the switch; for the models with phase-switched
+degradation the cells' orbits, not the switch, would have to be
+averaged. The transient from \code{R0} is damped as well, so the
+spread applies to the periodic state (\code{t >> 1/gamma}); see
+\code{vignette("rcycle_math")}, "A spread of cell phases".}
 
 \item{shift}{phase shift, in units of time; this currently also shifts
 \code{R0} (with a warning).}
@@ -73,6 +87,8 @@ Data frame with columns:
 }
 }
 \description{
-Analytic solution of the pulse-wave ODE for transcript abundance,
+Analytic solution of the pulse-wave ODE for transcript abundance
+(models \code{"k"} and, with \code{k0}, \code{"kb"}; optionally
+averaged over a spread of cell phases, \code{alpha}),
 optionally extended to proteins via numeric integration.
 }

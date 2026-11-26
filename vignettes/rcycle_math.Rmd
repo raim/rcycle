@@ -43,7 +43,9 @@ The analytic solutions of the pulse width-modulated (PWM) models were
 derived by the package author in December 2025 to January 2026; the exact
 solutions with dilution in both phases (`get_rcycle` and the inversions
 that use it) were added in September 2026, and the orbit variance
-(`get_rvar`) on 2026-11-15, both with Claude (Anthropic).
+(`get_rvar`) on 2026-11-15, model `kb` and the reading of `pwm_k`'s
+`alpha` as a spread of cell phases on 2026-11-22, all with Claude
+(Anthropic).
 
 **Notation.**
 
@@ -77,11 +79,13 @@ $$
 0 & \text{otherwise.}\end{cases}
 $$
 (`pwm_simple`, with a phase shift; the tests pass this as `hocf` to the
-ODEs.) The four ODE models (`pwmode_k`, `pwmode_dr`, `pwmode_k_dr`,
-`pwmode_k_dr_k0`, right-hand sides for `deSolve::ode`) are
+ODEs.) The five ODE models (`pwmode_k`, `pwmode_kb`, `pwmode_dr`,
+`pwmode_k_dr`, `pwmode_k_dr_k0`, right-hand sides for `deSolve::ode`) are
 $$
 \begin{aligned}
 \texttt{k}:&\quad \frac{dR}{dt} = \kappa k - (\delta+\mu)R\\
+\texttt{kb}:&\quad \frac{dR}{dt} = \kappa k + (1-\kappa)k_0
+- (\delta+\mu)R\\
 \texttt{dr}:&\quad \frac{dR}{dt} = k - \big((1-\kappa)\delta+\mu\big)R\\
 \texttt{k\_dr}:&\quad \frac{dR}{dt} = \kappa k - \big((1-\kappa)\delta+\mu\big)R\\
 \texttt{k\_dr\_k0}:&\quad \frac{dR}{dt} = \kappa k + (1-\kappa)k_0
@@ -89,7 +93,8 @@ $$
 \end{aligned}
 \tag{1}
 $$
-Model `k` switches transcription and keeps degradation constant;
+Model `k` switches transcription and keeps degradation constant, and
+`kb` adds a basal rate in its OFF phase;
 `dr` keeps transcription constant and switches degradation OFF in the ON
 phase; `k_dr` switches both in anti-phase; `k_dr_k0` adds a basal rate
 in the OFF phase. Dilution $\mu$ acts in both phases. In every phase each
@@ -103,16 +108,42 @@ with input $q$ and loss rate $\ell$:
 | model | ON: $q$, $\ell$ | OFF: $q$, $\ell$ |
 |---|---|---|
 | `k` | $k$, $\gamma$ | $0$, $\gamma$ |
+| `kb` | $k$, $\gamma$ | $k_0$, $\gamma$ |
 | `dr` | $k$, $\mu$ | $k$, $\gamma$ |
 | `k_dr` | $k$, $\mu$ | $0$, $\gamma$ |
 | `k_dr_k0` | $k$, $\mu$ | $k_0$, $\gamma$ |
 
-Constant loss with basal transcription,
-$dR/dt = \kappa k + (1-\kappa)k_0 - \gamma R$ (the paper's time-share
-model, see the last section), is model `k_dr_k0` with $\delta=0$ and
-$\mu=\gamma$; `get_rcycle`, `get_rmean`, `get_ramp` and `get_rvar` are
-exact for it with these arguments. It has no model name of its own yet
-(`kb` in the README's TODO).
+Model `kb`, constant loss with basal transcription (the paper's
+time-share model, see the last section), has the same loss rate in
+both phases, so $R-k_0/\gamma$ follows model `k` with the ON rate
+$k-k_0$:
+$$
+R_\texttt{kb}(t) = \frac{k_0}{\gamma} + R_\texttt{k}(t;\,k-k_0)\,,
+\qquad
+\bar R = \frac{\varphi k+(1-\varphi)k_0}{\gamma}\,,
+\tag{1b}
+$$
+with growth too. It is reversed ($R$ falls while ON) if $k_0>k$. It is
+the same as `k_dr_k0` with $\delta=0$ and $\mu=\gamma$, which is how
+it was computed before it had a name of its own (the README's `kb`,
+added 2026-11-22).
+
+```{r kb}
+## kb: k0/gamma plus model k with ON rate k - k0; k_dr_k0 with dr = 0
+g <- 1.3; ph <- .3; ta <- 2; k <- 4; k0 <- 1
+v <- c("R0", "R1", "Rmin", "Rmax", "mean")
+cb <- unlist(get_rcycle(k = k, k0 = k0, gamma = g, phi = ph, tau = ta,
+                        model = "kb")[v])
+ck <- unlist(get_rcycle(k = k - k0, gamma = g, phi = ph, tau = ta,
+                        model = "k")[v])
+cd <- unlist(get_rcycle(k = k, k0 = k0, dr = 0, mu = g, phi = ph,
+                        tau = ta, model = "k_dr_k0")[v])
+ok(c(shift = rdiff(cb, k0/g + ck), k_dr_k0 = rdiff(cb, cd),
+     mean = rdiff(cb[["mean"]], (ph*k + (1 - ph)*k0)/g)))
+```
+
+*Tests* (`test-kb.R`): "get_rcycle for kb agrees with the ODE and with
+k_dr_k0, dr = 0"; "models k and k_dr ignore k0; kb uses it".
 
 # The exact periodic steady state
 
@@ -391,7 +422,8 @@ With $\mu>0$, the models with phase-switched degradation lose
 transcripts in the ON phase too, and the closed forms no longer hold.
 `get_rates` and `get_times` then invert `get_rcycle` numerically. For
 model `k` (exact in the closed forms) and when $\mu$ is missing, `NA` or
-0 for all inputs, both pass the call on to the `*_nogrowth` functions.
+0 for all inputs, both pass the call on to the `*_nogrowth` functions;
+model `kb` has no closed form there and always uses the exact orbit.
 
 **Rates** (`get_rates`), given $\varphi$, $\tau$, $\mu$. The relative
 amplitude and $R_\mathrm{min}/\bar R$ do not depend on the scale of $k$,
@@ -406,6 +438,21 @@ so they are computed with $k=1$ and $q=k_0/k$:
    changes on a log grid (`lower`, `upper`, `n`), refine with
    `stats::uniroot`; with several roots, the largest $\delta$.
 3. $k=\bar R/\bar R(k=1)$, $k_0=qk$.
+
+Model `kb` takes the same steps, with the regime boundary at $q=1$
+($k_0<k$ normal). By Eq. 1b the shift $k_0/\gamma$ and the scale
+$k-k_0$ cancel in
+$$
+m=\frac{\bar R-R_\mathrm{min}}{R_\mathrm{max}-R_\mathrm{min}}
+=\frac{1-R_\mathrm{min}/\bar R}{a}\,,
+$$
+which therefore depends on $\gamma\tau$ and $\varphi$ only. It runs
+monotonically from $\frac12$ ($\gamma\tau\to0$, the triangle wave) to
+$\varphi$ ($\gamma\tau\to\infty$, the square wave), checked below, so
+$\delta$ is unique, fixed by $a$ and $R_\mathrm{min}/\bar R$ together,
+and data with $m$ outside that range have no solution; $q$ then follows
+from $R_\mathrm{min}/\bar R$. In step 2, $a$ along $q(\delta)$ is
+$(1-R_\mathrm{min}/\bar R)/m$, monotone in $\delta$ with $m$.
 
 For `dr` and `k_dr`, $a(\delta)$ rises monotonically (checked on a grid
 of $\mu$, $\varphi$, $\tau$; below), so the root is unique; for
@@ -443,6 +490,22 @@ get_rates("k_dr_k0", a = a, R = cy$mean, Rmin = cy$Rmin, phi = .3,
           tau = 3, mu = .15)
 get_times("k_dr_k0", a = a, R = cy$mean, k = 4, k0 = .6, dr = 1.1,
           mu = .15)
+## kb: m = (R - Rmin)/(Rmax - Rmin) depends on gamma*tau and phi only,
+## and runs monotonically from 1/2 to phi
+gt <- exp(seq(log(1e-2), log(1e2), length.out = 400))
+ok(sapply(c(.1, .3, .7, .9), function(p) {
+    cy <- get_rcycle(k = 1, gamma = gt, phi = p, tau = 1, model = "k")
+    m <- (cy$mean - cy$Rmin)/(cy$Rmax - cy$Rmin)
+    all(diff(m)*sign(p - .5) > 0) && abs(m[1] - .5) < 1e-2 &&
+        abs(m[400] - p) < 1e-2
+}))
+cy <- get_rcycle(k = 4, k0 = .6, dr = 1.1, mu = .15, phi = .3, tau = 3,
+                 model = "kb")
+a <- (cy$Rmax - cy$Rmin)/cy$mean
+get_rates("kb", a = a, R = cy$mean, Rmin = cy$Rmin, phi = .3, tau = 3,
+          mu = .15)
+get_times("kb", a = a, R = cy$mean, k = 4, k0 = .6, dr = 1.1,
+          mu = .15)
 ```
 
 *Tests* (`test-rates-growth.R`): "get_rates inverts get_rcycle, incl. the
@@ -452,6 +515,8 @@ solution". (`test-times-growth.R`): "get_times inverts get_rcycle for all
 models, incl. the reversed regime"; "get_times for k_dr_k0 uses Rmin when
 k0 is not given". (`test-rates.R`): "get_rates and get_times recover each
 other's inputs" (rates from times, then the times back from those rates).
+(`test-kb.R`): "get_rates and get_times recover kb's rates and times";
+"get_rates for kb in the reversed regime".
 
 # The variance of the orbit over a random phase
 
@@ -496,6 +561,58 @@ ok(c(sawtooth = rdiff(get_rvar(gamma = 1, phi = .3, tau = .01,
 orbit" (four models, a grid of $\varphi$ and $\tau$, relative error below
 $10^{-7}$); "get_rvar has the sawtooth limit for fast switching";
 "get_rvar: no loss in the ON phase and absolute variance".
+
+# A spread of cell phases
+
+Cells in a culture do not switch at exactly the same time. If cell $j$
+runs the same orbit shifted by $\varepsilon_j$, the bulk is the mean
+over the shifts, a circular convolution with their density $p$,
+$\langle R\rangle(t)=\int R(t-\varepsilon)\,p(\varepsilon)\,d\varepsilon$.
+With $R(t)=\sum_n c_n e^{in\omega t}$ ($\omega=2\pi/\tau$) it multiplies
+each coefficient by the characteristic function of the phases,
+$\rho_n=\mathrm{E}\,e^{-in\omega\varepsilon}$:
+$$
+c_n\to\rho_n c_n\,,\qquad
+\rho_n=e^{-\alpha|n|}\ \text{(wrapped Cauchy, scale }\alpha\text{ rad)},
+\qquad
+\rho_n=e^{-2\pi^2\sigma^2n^2}\ \text{(wrapped normal, SD }\sigma\tau).
+\tag{13b}
+$$
+`pwm_k` multiplies the $n$-th harmonic of the switch by $e^{-\alpha n}$
+(its argument `alpha`, also in the internal `pw_fourier`). For models
+`k` and `kb`, $R$ is the switch passed through a linear filter with the
+same loss rate in both phases (Eq. 1b), so damping the harmonics of the
+switch is the same as damping those of the orbit: `alpha` is a wrapped
+Cauchy spread of the cells' phases, with scale $\alpha$ in radians. Its
+mean resultant length is $\rho_1=e^{-\alpha}$ and its circular standard
+deviation $\sqrt{-2\ln\rho_1}=\sqrt{2\alpha}$ radians, i.e.
+$\sqrt{2\alpha}/(2\pi)$ of the period. A wrapped normal spread with SD
+$\sigma$ (a fraction of the period, as in Appendix M13.3 of the tempalloc
+manuscript) has the same circular standard deviation at
+$\alpha=2\pi^2\sigma^2$, but damps the higher harmonics more ($n^2$
+against $n$ in the exponent): of the two, the Cauchy has the narrower
+core and more cells far out of phase. For the models with
+phase-switched degradation the loss rate depends on $\kappa$, $R$ is not
+a linear filter of the switch, and the cells' orbits, not the switch,
+would have to be averaged; `pwm_k` does not cover them. The transient
+from $R_0$ is damped too, so the spread holds for the periodic state.
+
+```{r spread}
+## pwm_k(alpha) is the mean over wrapped-Cauchy phase shifts (quadrature)
+k <- 3; k0 <- .5; g <- 2; ph <- .3; ta <- 1.5; al <- .6
+t <- 30*ta + seq(0, ta, length.out = 7)            # periodic state
+sm <- pwm_k(t, R0 = 0, k = k, k0 = k0, gamma = g, phi = ph, tau = ta,
+            alpha = al, N = 1000)$R
+th <- 2*pi*((0:1999) + .5)/2000 - pi               # phase shifts
+w <- sinh(al)/(cosh(al) - cos(th)); w <- w/sum(w)  # wrapped Cauchy
+avg <- sapply(t, function(x)
+    sum(w*pwm_k(x - th*ta/(2*pi), R0 = 0, k = k, k0 = k0, gamma = g,
+                phi = ph, tau = ta, N = 1000)$R))
+ok(c(cauchy = rdiff(sm, avg)), tol = 1e-8)
+```
+
+*Test* (`test-phase-spread.R`): "pwm_k(alpha) is the mean over
+wrapped-Cauchy phase shifts".
 
 # The protein mean
 
@@ -545,6 +662,138 @@ constant translation"; "get_pmean with translation in a phase is exact
 for constant R"; "get_pmean with translation in the ON phase equals the
 ODE". (`test-get-fixes.R`): "get_pmean with R missing uses
 the rates passed, not the environment".
+
+# Cells out of step: the orbit with a spread of phases
+
+Cells in a culture do not switch at the same time. If every cell runs
+the orbit of Eq. 4, shifted by its own phase $s$, the bulk is the orbit
+convolved with the distribution of the shifts (`get_rorbit`, added
+2026-11-22). The orbit's Fourier coefficients follow from Eq. 2 by
+integration by parts: since $dR/dt=q_j-\ell_jR$ on a segment from $s_j$
+to $s_j+T_j$,
+$$
+\int_{s_j}^{s_j+T_j}\!\! R\,e^{-zt}dt =
+\frac{R(s_j)e^{-zs_j} - R(s_j+T_j)e^{-z(s_j+T_j)}
++ q_j\big(e^{-zs_j}-e^{-z(s_j+T_j)}\big)/z}{\ell_j + z}\,,
+\qquad z = in\omega\,,\ \omega=\frac{2\pi}{\tau}\,,
+$$
+exact for any $\ell_j\ge0$ (no cancellation as $\mu\to0$). With the ON
+phase from 0 to $t_\mathrm{on}$ (from $R_0$ to $R_1$), the OFF phase back
+to $R_0$ at $\tau$, and $E_n=e^{-in\omega t_\mathrm{on}}$,
+$$
+c_n = \frac1\tau\left[
+\frac{R_0 - R_1E_n + k(1-E_n)/z}{\ell_\mathrm{on}+z}
++ \frac{R_1E_n - R_0 - q_\mathrm{off}(1-E_n)/z}{\gamma+z}\right],
+\qquad c_0 = \bar R\,.
+\tag{17}
+$$
+For model `k` the $R_0$, $R_1$ terms cancel and
+$c_n = \frac{k}{\gamma+z}\cdot\frac{1-E_n}{z\tau}$: the switch's
+coefficient times the filter $1/(\gamma+z)$. The orbit is continuous
+with kinks at the switches, so $|c_n|\sim n^{-2}$.
+
+A distribution of shifts multiplies the $n$-th coefficient by its
+characteristic function $\rho_n=\mathrm{E}\,e^{-in\omega s}$:
+$$
+\rho_n=e^{-\alpha n}\ \text{(wrapped Cauchy, scale }\alpha\text{ rad)},
+\qquad
+\rho_n=e^{-2\pi^2\sigma^2n^2}\ \text{(wrapped normal, SD }\sigma\text{ of the period)},
+\tag{18}
+$$
+and with $\theta$ (radians) the ON start of a cell at the centre of the
+spread,
+$$
+B(t) = c_0 + 2\,\mathrm{Re}\sum_{n\ge1}\rho_n c_n\,e^{in(\omega t-\theta)}\,.
+\tag{19}
+$$
+The sum stops at the first $n$ with $\rho_n/n^2<10^{-12}$ (`tol`); without
+a spread `get_rorbit` evaluates the two segments directly. The two
+families compare on one scale, the first-harmonic damping $\rho_1$ (the
+mean resultant length of the phases): $\sigma=0.21$ is $\rho_1=0.42$, as
+is $\alpha=0.87$; the Cauchy damps the higher harmonics less.
+
+**Constant and switched loss.** For `k` and `kb` the loss is the same in
+both phases, the model is a linear filter of the switch, and the mean of
+the cells' orbits is the orbit driven by the mean switch: Eq. 19 equals
+`pwm_k` with `alpha` (whose $e^{-\alpha n}$ damps the switch's harmonics;
+`pwm_k`'s `theta` is the pulse centre, $\theta+\pi\varphi$). For `dr`,
+`k_dr` and `k_dr_k0` the loss switches with $\kappa$, and
+$\mathrm{E}[(1-\kappa)R]\neq\mathrm{E}[1-\kappa]\,\mathrm{E}[R]$: the mean
+of the orbits is not the orbit driven by the smoothed switch (figure,
+dashed). Eq. 19 averages the orbits, as cells out of step do. `kb` is
+computed as `k_dr_k0` with $\delta=0$ and growth rate $\gamma$.
+
+**Without kinetics.** Model `k` with $k=\gamma$ and $\gamma\tau\to\infty$
+follows the switch, $R\to\kappa$, and Eq. 19 with the wrapped normal
+becomes the smoothed pulse of the tempalloc Appendix (M13.3),
+$c(u;\varphi,\sigma)=\sum_j[\Phi((u+j)/\sigma)-\Phi((u-\varphi+j)/\sigma)]$.
+
+```{r rorbit, fig.height = 2, fig.width = 7, fig.cap="Orbits of the five models over two periods, relative to their mean, for cells in step (black) and the mean over wrapped-normal phases with sigma = 0.1 and 0.21 of the period (blue). Dashed: the orbit driven by the smoothed switch (sigma = 0.21); it equals the mean of the orbits for k and kb and differs where the loss switches. phi = 0.4, gamma*tau = 5, mu*tau = 0.3, k0 = 0.2 k."}
+p <- list(k = 1, k0 = .2, dr = 4.7, mu = .3, phi = .4, tau = 1)
+orb <- function(t, m, ...) get_rorbit(t, k = p$k, k0 = p$k0, dr = p$dr,
+                                      mu = p$mu, phi = p$phi, tau = p$tau,
+                                      model = m, ...)
+## checks: switches = get_rcycle; quadrature over wrapped-normal phases;
+## pwm_k(alpha) for kb; the mean
+cy <- get_rcycle(k = 1, dr = 4.7, mu = .3, phi = .4, tau = 1,
+                 model = "k_dr")
+s <- ((0:3999) + .5)/4000 - .5
+w <- rowSums(sapply(-3:3, function(j) dnorm(s + j, sd = .1)))
+w <- w/sum(w)
+quad <- sapply(c(.1, .5, .8), function(t) sum(w*orb(t - s, "k_dr")))
+tt <- 40 + c(.1, .5, .8)
+ok(c(switches = rdiff(orb(c(0, .4), "k_dr"), c(cy$R0, cy$R1)),
+     quadrature = rdiff(orb(c(.1, .5, .8), "k_dr", spread = "normal",
+                            sigma = .1), quad),
+     pwm_k = rdiff(orb(tt, "kb", spread = "cauchy", alpha = .6),
+                   pwm_k(tt, R0 = 0, k = 1, k0 = .2, gamma = 5, phi = .4,
+                         tau = 1, alpha = .6, theta = .4*pi)$R),
+     mean = rdiff(mean(orb((0:4095)/4096, "dr", spread = "normal",
+                           sigma = .1)),
+                  get_rmean(k = 1, dr = 4.7, mu = .3, phi = .4, tau = 1,
+                            model = "dr"))),
+   tol = 1e-6)
+## the orbit driven by the smoothed switch, by exact exponential steps
+## over 30 periods (a linear ODE with periodic coefficients)
+smooth_switch <- function(m, sg, n = 2000) {
+    u <- ((0:(n - 1)) + .5)/n
+    kap <- rowSums(sapply(-3:3, function(j)
+        pnorm((u + j)/sg) - pnorm((u - p$phi + j)/sg)))
+    g <- p$dr + p$mu
+    lon <- if ( m %in% c("k", "kb") ) g else p$mu
+    qoff <- switch(m, k = 0, k_dr = 0, dr = p$k, p$k0)
+    q <- kap*p$k + (1 - kap)*qoff
+    l <- kap*lon + (1 - kap)*g
+    h <- p$tau/n; R <- numeric(n); r <- 0
+    for ( cyc in 1:30 ) for ( j in 1:n ) {
+        r <- r*exp(-l[j]*h) + q[j]*(-expm1(-l[j]*h))/l[j]; R[j] <- r }
+    R
+}
+t <- seq(0, 2, length.out = 400)
+uu <- ((0:1999) + .5)/2000
+par(mfrow = c(1, 5), mai = c(.3, .3, .2, .05), mgp = c(1.3, .3, 0),
+    tcl = -.25, cex = .7)
+for ( m in c("k", "kb", "dr", "k_dr", "k_dr_k0") ) {
+    r0 <- orb(t, m); mn <- mean(orb((0:4095)/4096, m))
+    plot(t, r0/mn, type = "l", ylim = c(0, max(r0/mn)), xlab = "",
+         ylab = "", main = m, cex.main = 1)
+    for ( sg in c(.1, .21) )
+        lines(t, orb(t, m, spread = "normal", sigma = sg)/mn,
+              col = if ( sg == .1 ) "#6BAED6" else "#08519C")
+    ss <- smooth_switch(m, .21)
+    lines(c(uu, uu + 1), c(ss, ss)/mn, lty = 2, col = "#D94801")
+}
+```
+
+*Tests* (`test-orbit-spread.R`): "T1: get_rorbit without spread is the
+ODE orbit (five models)" (`deSolve`, one phase at a time from $R_0$,
+relative error below $10^{-6}$, and $R_0$, $R_1$ as `get_rcycle`, also
+in the reversed regime); "T2: the spread equals quadrature over shifted
+orbits" (both families, $\rho_1$ = 0.9, 0.5, 0.2, all five models,
+4000-point quadrature, below $10^{-6}$); "T3: models k and kb with a
+Cauchy spread equal pwm_k(alpha)" (below $10^{-8}$); "T4: a spread keeps
+the mean; a wide one gives the mean"; "T5: without kinetics the normal
+spread is Appendix M13.3".
 
 # Phases from single-cell snapshots
 
@@ -675,7 +924,8 @@ the same math. Where the two differ:
 | $a$, relative amplitude | $a=e^{-\gamma\varphi\tau}$, $b=e^{-\gamma(1-\varphi)\tau}$ (M1, M12) | different meaning of $a$; here $e_A$, $e_B$ |
 | Eq. 6 | M1.3 | same |
 | Eq. 4 for model `k`, $R_\mathrm{max}=\frac{k}{\gamma}\frac{1-e_A}{1-e_Ae_B}$ | M1, $R_\mathrm{max}=(1-a)/(1-ab)$ in units of $k/\gamma$ | same |
-| `k_dr_k0` with $\delta=0$, $\mu=\gamma$, $k_0=qk$ | M5.1 mean, M12.4 trough $R_\mathrm{min}/R_\mathrm{max}$ | same model (constant loss, basal fraction $q$); checked below |
+| `kb` with $k_0=qk$ (= `k_dr_k0` with $\delta=0$, $\mu=\gamma$) | M5.1 mean, M12.4 trough $R_\mathrm{min}/R_\mathrm{max}$ | same model (constant loss, basal fraction $q$); checked below |
+| `pwm_k(alpha)`, a wrapped Cauchy spread of phases (Eq. 13b) | M13.3, a wrapped normal of SD $\sigma$ | same circular SD at $\alpha=2\pi^2\sigma^2$; M13.3 smooths the switch itself, without transcript kinetics |
 | Eq. 12, 13 (`get_rvar`) | M21.4, M21.2 | same; M21.1 and M21.5 (random switch) are not in rcycle |
 | Eq. 16, $F$ | M17.1, $x$ | same |
 | `get_pseudophase` | M16 | M16.1 orients the angle by bulk phases of held-out genes; not in rcycle |
@@ -690,6 +940,10 @@ ea <- exp(-g*ph*ta); eb <- exp(-g*(1 - ph)*ta)
 ok(c(M12.4 = rdiff(cy$Rmin/cy$Rmax,
                    eb + q*(1 - eb)*(1 - ea*eb)/((1 - ea) + q*ea*(1 - eb))),
      M5.1 = rdiff(cy$mean, (ph + (1 - ph)*q)/g)))
+## the same with model kb
+cb <- get_rcycle(k = 1, k0 = q, gamma = g, phi = ph, tau = ta,
+                 model = "kb")
+ok(c(kb = rdiff(unlist(cb), unlist(cy))))
 ```
 
 # Code and formula: what did not match

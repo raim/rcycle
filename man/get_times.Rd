@@ -5,7 +5,7 @@
 \title{Exact duty cycle and period of the pulse width-modulated ODE models.}
 \usage{
 get_times(
-  model = c("k", "dr", "k_dr", "k_dr_k0"),
+  model = c("k", "dr", "k_dr", "k_dr_k0", "kb"),
   a = NA,
   A = NA,
   R = NA,
@@ -24,7 +24,7 @@ get_times(
 }
 \arguments{
 \item{model}{one of \code{"k"}, \code{"dr"}, \code{"k_dr"},
-\code{"k_dr_k0"}.}
+\code{"k_dr_k0"}, \code{"kb"}.}
 
 \item{a}{relative amplitude, \code{(Rmax - Rmin)/R}.}
 
@@ -32,11 +32,13 @@ get_times(
 
 \item{R}{mean abundance, in the units of \code{k}.}
 
-\item{Rmin}{minimal abundance (model \code{"k_dr_k0"} without \code{k0}).}
+\item{Rmin}{minimal abundance (models \code{"kb"} and \code{"k_dr_k0"}
+without \code{k0}).}
 
 \item{k}{transcription rate.}
 
-\item{k0}{basal transcription rate (model \code{"k_dr_k0"}).}
+\item{k0}{basal transcription rate (models \code{"kb"} and
+\code{"k_dr_k0"}).}
 
 \item{dr}{degradation rate.}
 
@@ -81,8 +83,9 @@ when \code{R} hardly oscillates (e.g. \code{k0/gamma} close to
 \code{k/mu} for \code{"k_dr_k0"}), and the amplitude then carries no
 information about \code{tau}.
 
-For \code{"k_dr_k0"}, \code{k0} is used if given; otherwise \code{Rmin} is
-used instead: for given \code{phi} and \code{tau} the mean is linear in
+For \code{"kb"} and \code{"k_dr_k0"}, \code{k0} is used if given;
+otherwise \code{Rmin} is used instead: for given \code{phi} and
+\code{tau} the mean is linear in
 \code{k0}, \code{k0 = (R - R(k0=0))/R(k=0, k0=1)}, and \code{phi} is then
-found from \code{Rmin}.
+found from \code{Rmin}. Model \code{"kb"} always uses the exact orbit.
 }

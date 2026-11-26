@@ -23,7 +23,8 @@ get_rmean_nogrowth(
 \code{dr} and \code{mu}.}
 
 \item{k0}{basal transcription rate in the OFF phase (model
-\code{"k_dr_k0"} only).}
+\code{"k_dr_k0"} only; model \code{"kb"} is exact in
+\code{\link{get_rmean}}).}
 
 \item{dr}{degradation rate; if missing, \code{gamma - mu}.}
 

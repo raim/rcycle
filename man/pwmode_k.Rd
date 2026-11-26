@@ -12,7 +12,7 @@ pwmode_k(time, state, parameters, hocf)
 \item{state}{named state vector, \code{c(R = ...)}.}
 
 \item{parameters}{named parameter vector: \code{k}, \code{dr}, \code{mu};
-and \code{k0} for \code{pwmode_k_dr_k0}.}
+and \code{k0} for \code{pwmode_kb} and \code{pwmode_k_dr_k0}.}
 
 \item{hocf}{function of time returning the pulse state \code{kappa}, 0 or
 1 (\emph{not} scaled by \code{k}).}

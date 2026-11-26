@@ -5,7 +5,7 @@
 \title{Exact rates of the pulse width-modulated ODE models from abundance data.}
 \usage{
 get_rates(
-  model = c("k", "dr", "k_dr", "k_dr_k0"),
+  model = c("k", "dr", "k_dr", "k_dr_k0", "kb"),
   a = NA,
   A = NA,
   R = NA,
@@ -18,13 +18,14 @@ get_rates(
   lower = 1e-04,
   upper = 1000,
   n = 200,
+  k0.negative = TRUE,
   verb = 0,
   ...
 )
 }
 \arguments{
 \item{model}{one of \code{"k"}, \code{"dr"}, \code{"k_dr"},
-\code{"k_dr_k0"}.}
+\code{"k_dr_k0"}, \code{"kb"}.}
 
 \item{a}{relative amplitude, \code{(Rmax - Rmin)/R}.}
 
@@ -32,7 +33,7 @@ get_rates(
 
 \item{R}{mean abundance.}
 
-\item{Rmin}{minimal abundance (model \code{"k_dr_k0"}).}
+\item{Rmin}{minimal abundance (models \code{"kb"} and \code{"k_dr_k0"}).}
 
 \item{Rmax}{maximal abundance, used if \code{Rmin} is missing.}
 
@@ -43,13 +44,17 @@ get_rates(
 \item{mu}{growth rate; if missing, \code{NA} or 0, no growth (see above);
 an element that is \code{NA} counts as 0.}
 
-\item{regime}{for \code{"k_dr_k0"}: \code{"normal"} (R rises during the ON
-phase) or \code{"reversed"}.}
+\item{regime}{for \code{"kb"} and \code{"k_dr_k0"}: \code{"normal"} (R
+rises during the ON phase) or \code{"reversed"}.}
 
 \item{lower, upper}{range of \code{dr} searched (without growth: of
 \code{gamma*tau}, as in \code{\link{get_rates_nogrowth}}, default 1e-6 and 20).}
 
 \item{n}{number of grid points on a log scale used to bracket the roots.}
+
+\item{k0.negative}{for \code{"kb"} and \code{"k_dr_k0"}: return a
+negative \code{k0} (default, with a warning) or \code{NA} (see
+Details).}
 
 \item{verb}{verbosity.}
 
@@ -58,14 +63,17 @@ or no growth).}
 }
 \value{
 data frame with columns \code{k}, \code{dr} and, for
-\code{"k_dr_k0"}, \code{k0}; \code{NA} where no solution exists.
+\code{"kb"} and \code{"k_dr_k0"}, \code{k0}, which can be negative
+(see Details and \code{k0.negative}); \code{NA} where no solution
+exists.
 }
 \description{
 Recovers the transcription rate \code{k}, the degradation rate \code{dr}
-and, for model \code{"k_dr_k0"}, the basal rate \code{k0}, from the mean
-abundance \code{R}, the relative amplitude \code{a} (or the absolute
-amplitude \code{A}) and, for \code{"k_dr_k0"}, the minimum \code{Rmin} (or
-maximum \code{Rmax}), given the duty cycle, the period and the growth rate
+and, for models \code{"kb"} and \code{"k_dr_k0"}, the basal rate
+\code{k0}, from the mean abundance \code{R}, the relative amplitude
+\code{a} (or the absolute amplitude \code{A}) and, for \code{"kb"} and
+\code{"k_dr_k0"}, the minimum \code{Rmin} (or maximum \code{Rmax}),
+given the duty cycle, the period and the growth rate
 \code{mu}, with dilution in both phases (see \code{\link{get_rcycle}}).
 Without growth (\code{mu} missing, \code{NA} or 0 for all inputs), the
 closed forms, \code{\link{get_rates_nogrowth}}, are exact and are used;
@@ -73,6 +81,8 @@ closed forms, \code{\link{get_rates_nogrowth}}, are exact and are used;
 any dilution), and \code{lower}, \code{upper} default to its range for
 \code{gamma*tau}. Model \code{"k"} is exact in
 \code{\link{get_rates_nogrowth}} for any \code{mu} and is passed on to it.
+Model \code{"kb"} has no closed form there and always uses the exact
+orbit; without growth its \code{dr} is the total loss rate.
 }
 \details{
 The relative quantities \code{a} and \code{Rmin/R} do not depend on the
@@ -84,5 +94,19 @@ rises during the ON phase, \code{q < gamma/mu}; reversed: \code{R} falls,
 \code{q > gamma/mu}), but not across them, so the regime must be chosen;
 for each \code{dr}, \code{q} is matched to \code{Rmin/R}, and \code{dr} to
 \code{a} (checked numerically to have a single root over typical YRO
-conditions).
+conditions). For \code{"kb"} the regimes are \code{q < 1} (normal) and
+\code{q > 1}; its loss rate is the same in both phases, so
+\code{(R - Rmin)/(Rmax - Rmin)} depends on \code{gamma*tau} and
+\code{phi} only, and \code{dr} is fixed by \code{a} and \code{Rmin/R}
+together (\code{vignette("rcycle_math")}). In the normal regime of
+both, data with a deeper trough than the model reaches without a basal
+rate (\code{q = 0}) give a negative \code{k0}, as in
+\code{\link{get_rates_nogrowth}}, instead of \code{NA}: there
+\code{q < 0} follows directly from \code{Rmin/R}, since the trough and
+the mean are linear in \code{q}. A negative \code{k0} lies outside the
+model and marks such data: \code{get_rates} warns when it returns any
+(\code{k0 < -sqrt(.Machine$double.eps)*k}, so that rounding around an
+exact \code{k0 = 0} does not count), and \code{k0.negative = FALSE}
+returns \code{NA} for \code{k}, \code{dr} and \code{k0} there instead.
+Both apply with and without growth.
 }
