@@ -31,8 +31,8 @@ r2 <- get_rmean(k=k, gamma=gamma, k0=k0, phi=phi, tau=tau,
 
 time <- seq(0,5*tau,.01)
 y1 <- pwm_k(t=time, R0=r1, k=k, dr=dr, k0=k0, mu=mu,
-            phi=1-phi, tau=tau, theta=pi)$R
-y2 <- pwm_k(t=time, R0=ravg, k=k, dr=dr, k0=k0, mu=mu,
+            phi=1-phi, tau=tau, theta=pi, alpha)$R
+y2 <- pwm_k(t=time, R0=r2, k=k, dr=dr, k0=k0, mu=mu,
             phi=phi, tau=tau, theta=0)$R
 
 ## add noise:
